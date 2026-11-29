@@ -57,6 +57,12 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
   in the same transaction that inserts it, under the per-organization lock. Never count runs or
   tokens in memory, and never add a separate "settle" step: reservations live on `agent_runs` and
   count only while the run is open (see `docs/engine.md`, "Organization limits and quotas").
+- **Nothing a person typed may reach Sentry or a trace.** Spans (`core/tracing.span`) carry ids,
+  names, counts and statuses only; never put a message, prompt, tool argument or output on one.
+  `DATA_COLLECTION` in `core/observability.py` switches every Sentry data category off: do not loosen
+  it, and re-read the SDK's defaults when upgrading it (version 3 changed them to collect nearly
+  everything). `tests/test_observability.py` plants secrets and fails if any gets out.
+- Every write endpoint must reach `audit.record` (`tests/test_audit_coverage.py` enforces it).
 - Tools that need no approval must be **read-only**: crash recovery runs an interrupted one again.
   Anything that changes something outside must need approval (be `is_sensitive`), so it is never
   retried. Every tool call has a call key (`run_steps.call_key`, unique per run); a tool that talks
@@ -81,5 +87,6 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
       [x] 4C Slack, [x] 4D approvals backend, [x] 4E approval screens, [x] 4F acceptance and cleanup
 - [ ] Phase 5: Run reliability and quotas. Design in `docs/phase5-design.md`, approved (all eight
       decisions accepted as recommended). [x] 5A run events and streaming (accepted), [x] 5B limits and quotas
-      (accepted), [x] 5C crash recovery and idempotency (built, awaiting acceptance), [ ] 5D observability and audit,
+      (accepted), [x] 5C crash recovery and idempotency (accepted), [x] 5D observability and audit
+      (built, awaiting acceptance),
       [ ] 5E emergency stop

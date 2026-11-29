@@ -106,6 +106,17 @@ services:
       redis:
         condition: service_healthy
 
+  # Local trace viewer. Not started by default: `docker compose --profile observability up -d`, then
+  # set OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 in .env and restart api and worker. The UI is
+  # at http://localhost:16686. Traces are kept in memory only, and lost when it stops.
+  jaeger:
+    profiles: ["observability"]
+    restart: unless-stopped
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
+
   frontend:
     restart: unless-stopped
     build: ./frontend

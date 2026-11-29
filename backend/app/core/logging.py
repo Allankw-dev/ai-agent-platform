@@ -44,11 +44,16 @@ def configure_logging(level: str, json_logs: bool) -> None:
         structlog.processors.JSONRenderer() if json_logs else structlog.dev.ConsoleRenderer()
     )
 
+    # Imported here because observability imports this module for its redaction helpers.
+    from app.core.observability import add_trace_context, report_errors
+
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,
             redact_sensitive,
+            add_trace_context,
+            report_errors,
             structlog.processors.TimeStamper(fmt="iso"),
             structlog.processors.StackInfoRenderer(),
             structlog.processors.format_exc_info,

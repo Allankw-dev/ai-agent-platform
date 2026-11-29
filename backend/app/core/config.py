@@ -103,6 +103,16 @@ class Settings(BaseSettings):
     credential_encryption_key: SecretStr | None = None
 
     sentry_dsn: str | None = None
+    # Send traces to Sentry too (through OpenTelemetry). Errors are always sent when a DSN is set;
+    # traces only when this is on, because they are far more data.
+    sentry_traces_enabled: bool = False
+    # Shown on every Sentry event so a problem can be tied to a deploy (for example a git SHA).
+    sentry_release: str | None = None
+    # Where to send OpenTelemetry traces (an OTLP/HTTP endpoint such as http://jaeger:4318). Unset
+    # means no traces are exported unless sentry_traces_enabled is on.
+    otel_exporter_otlp_endpoint: str | None = None
+    # The share of traces to keep (1 keeps all; a child span follows its parent's decision).
+    otel_traces_sample_ratio: float = Field(default=1.0, ge=0, le=1)
 
     @property
     def is_production(self) -> bool:

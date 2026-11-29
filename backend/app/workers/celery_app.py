@@ -1,8 +1,23 @@
-from celery import Celery
+from celery import Celery, signals
 
 from app.core.config import get_settings
+from app.core.observability import SERVICE_SCHEDULER, SERVICE_WORKER, setup_worker
 
 settings = get_settings()
+
+
+@signals.celeryd_init.connect
+@signals.worker_process_init.connect
+def _observe_worker(**_: object) -> None:
+    """Start error reporting and traces in this worker process (once per process; a pool of
+    forked workers sets up each child). A no-op unless they are configured."""
+    setup_worker(get_settings(), service=SERVICE_WORKER)
+
+
+@signals.beat_init.connect
+def _observe_scheduler(**_: object) -> None:
+    setup_worker(get_settings(), service=SERVICE_SCHEDULER)
+
 
 celery_app = Celery(
     "agent_platform",

@@ -36,6 +36,7 @@ import structlog
 from langgraph.graph import END, START, StateGraph
 
 from app.core.model_price import ModelPrice
+from app.core.tracing import mark_failed, set_attributes, span
 from app.engine.limits import EffectiveLimits
 from app.engine.llm import (
     FinishReason,
@@ -306,17 +307,35 @@ def build_graph(deps: EngineDeps) -> Any:
             name=config.model,
             input={"model": config.model, "messages": len(state["messages"])},
         )
-        try:
-            response = await deps.llm.complete(
-                model=config.model,
-                system=config.system,
-                messages=state["messages"],
-                tools=tool_specs,
-                max_output_tokens=config.max_output_tokens,
+        with span(
+            "llm.call",
+            {
+                "run.id": str(deps.context.run_id),
+                "llm.model": config.model,
+                "llm.iteration": state["iterations"] + 1,
+            },
+        ) as llm_span:
+            try:
+                response = await deps.llm.complete(
+                    model=config.model,
+                    system=config.system,
+                    messages=state["messages"],
+                    tools=tool_specs,
+                    max_output_tokens=config.max_output_tokens,
+                )
+            except LLMError as exc:
+                mark_failed(llm_span)
+                await recorder.finish_step(step_id, StepStatus.FAILED, error=str(exc))
+                return {"outcome": Outcome.LLM_ERROR.value, "error": str(exc)}
+            set_attributes(
+                llm_span,
+                {
+                    "llm.input_tokens": response.input_tokens,
+                    "llm.output_tokens": response.output_tokens,
+                    "llm.finish": response.finish.value,
+                    "llm.tool_calls": len(response.tool_calls),
+                },
             )
-        except LLMError as exc:
-            await recorder.finish_step(step_id, StepStatus.FAILED, error=str(exc))
-            return {"outcome": Outcome.LLM_ERROR.value, "error": str(exc)}
 
         cost = cost_micro_usd(
             config.prices, config.model, response.input_tokens, response.output_tokens
@@ -393,7 +412,15 @@ def build_graph(deps: EngineDeps) -> Any:
                     tool_config=tool.config or {},
                     idempotency_key=idempotency_key(deps.context.run_id, call_key),
                 )
-                result = await handler(validated, context)
+                with span(
+                    "tool.call",
+                    {
+                        "run.id": str(deps.context.run_id),
+                        "tool.key": tool.key,
+                        "tool.call_key": call_key,
+                    },
+                ):
+                    result = await handler(validated, context)
         except TimeoutError:
             message = f"The tool timed out after {tool.timeout_seconds} seconds."
             await recorder.finish_step(step, StepStatus.FAILED, error=message)

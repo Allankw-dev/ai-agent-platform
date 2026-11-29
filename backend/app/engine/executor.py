@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
+from app.core.tracing import set_attributes, span
 from app.db.session import standalone_sessionmaker
 from app.db.tenancy import use_tenant
 from app.engine.graph import (
@@ -363,9 +364,27 @@ async def _execute(
                 ),
                 asyncio.timeout(limits.timeout_seconds),
             ):
-                state: EngineState = await graph.ainvoke(
-                    start, {"recursion_limit": recursion_limit(limits)}
-                )
+                with span(
+                    "run.execute",
+                    {
+                        "run.id": str(run_id),
+                        "org.id": str(org_id),
+                        "agent.id": str(agent_id),
+                        "run.attempt": attempt,
+                        "llm.model": model,
+                    },
+                ) as run_span:
+                    state: EngineState = await graph.ainvoke(
+                        start, {"recursion_limit": recursion_limit(limits)}
+                    )
+                    set_attributes(
+                        run_span,
+                        {
+                            "run.outcome": state.get("outcome") or Outcome.COMPLETED.value,
+                            "run.iterations": state.get("iterations", 0),
+                            "run.tool_calls": state.get("tool_calls", 0),
+                        },
+                    )
         except ValueError as exc:
             if resume_claim is None and not saved_progress:
                 raise

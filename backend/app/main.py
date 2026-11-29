@@ -16,6 +16,7 @@ from app.core.errors import (
     validation_error_handler,
 )
 from app.core.logging import configure_logging
+from app.core.observability import setup_api
 from app.db.session import get_engine
 
 log = structlog.get_logger()
@@ -58,6 +59,9 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
 
     app.include_router(api_router, prefix="/api/v1")
+
+    # Error reporting and traces, if configured (a no-op otherwise). See core/observability.py.
+    setup_api(app, settings)
     return app
 
 

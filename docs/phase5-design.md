@@ -1,7 +1,7 @@
 # Phase 5 design: run reliability and quotas
 
-Status: **approved** (all eight decisions accepted as recommended). 5A, 5B and 5C are built and
-tested; 5D and 5E are not started.
+Status: **approved** (all eight decisions accepted as recommended). 5A to 5D are built and
+tested; 5E is not started.
 
 Changes made while building 5B, all small:
 
@@ -278,3 +278,20 @@ when the tool runs. That covers "disable a tool instantly" for provider tools. A
    instead of a field that nothing uses for three phases.
 7. Per-tool retry policies are deferred (see 5C).
 8. Emergency stop cancels open runs rather than pausing them for later.
+
+Changes made while building 5D:
+
+- **Sentry's SDK is now version 3, and its defaults collect nearly everything** (request bodies,
+  user info, headers, local variables, AI inputs and outputs); the old `send_default_pii` switch no
+  longer exists. The design's "`send_default_pii=False` and a `before_send` hook" became a
+  category-by-category `data_collection` policy plus the hook, and tests that plant secrets and
+  fail if any gets out. Details in `docs/observability.md`.
+- Sentry's own tracing is left off; **OpenTelemetry is the only tracing system**, and Sentry's OTLP
+  integration (opt-in with `SENTRY_TRACES_ENABLED`) adds an exporter to the same provider.
+- Error-level log lines reach Sentry by event name only, through a logging processor, because our
+  logs bypass Python's `logging`.
+- The audit review found **no gaps**: all 25 existing write endpoints already audit. The planned
+  "audit-gap test" is `tests/test_audit_coverage.py`, which fails for any future endpoint that does
+  not.
+- Packages added (backend): `sentry-sdk`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http`
+  and the FastAPI, SQLAlchemy, httpx and Celery instrumentation packages. No gRPC.
