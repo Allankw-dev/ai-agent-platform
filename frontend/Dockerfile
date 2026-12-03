@@ -1,5 +1,5 @@
 # Development image. A production build image comes in Phase 8.
-FROM node:22-slim
+FROM node:25-slim
 
 WORKDIR /app
 
