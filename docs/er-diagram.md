@@ -31,7 +31,7 @@ erDiagram
     users ||--o{ audit_logs : "acts"
 
     users { uuid id PK; string email UK; bool is_super_admin }
-    organizations { uuid id PK; string name; string slug UK }
+    organizations { uuid id PK; string name; string slug UK; timestamptz runs_stopped_at; uuid runs_stopped_by_id FK }
     organization_members { uuid id PK; uuid org_id FK; uuid user_id FK; string role }
     organization_invitations { uuid id PK; uuid org_id FK; string email; string role; string token_hash UK; timestamp expires_at; timestamp accepted_at; timestamp revoked_at }
     agents { uuid id PK; uuid org_id FK; string name; string status; uuid current_version_id FK; timestamp deleted_at }

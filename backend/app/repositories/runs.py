@@ -246,6 +246,21 @@ async def cancel(session: AsyncSession, org_id: uuid.UUID, run_id: uuid.UUID) ->
     return result.first() is not None
 
 
+async def cancel_all_open(session: AsyncSession, org_id: uuid.UUID) -> list[uuid.UUID]:
+    """Cancel every open run of an organization at once (the emergency stop).
+
+    Returns the ids of the runs cancelled. As with `cancel`, the caller settles each run's
+    approvals and records its `run.cancelled` event afterwards, in the same transaction.
+    """
+    result = await session.execute(
+        update(AgentRun)
+        .where(AgentRun.org_id == org_id, AgentRun.status.in_(OPEN_STATUSES))
+        .values(status=RunStatus.CANCELLED, finished_at=datetime.now(UTC), checkpoint=None)
+        .returning(AgentRun.id)
+    )
+    return [row[0] for row in result]
+
+
 ORPHANED_RUN = (
     "The run stopped unexpectedly: the worker running it was shut down or restarted, "
     "so it never finished."

@@ -308,3 +308,13 @@ export type Usage = {
   days: UsageDay[];
   by_agent: AgentUsage[];
 };
+
+/** Whether an organization's runs are stopped (the emergency stop), and by whom. */
+export type RunControl = {
+  stopped: boolean;
+  stopped_at: string | null;
+  stopped_by_id: string | null;
+  stopped_by_name: string | null;
+};
+/** The result of stopping: the state afterwards, and how many open runs it cancelled. */
+export type RunStop = RunControl & { cancelled_runs: number };

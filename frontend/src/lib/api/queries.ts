@@ -24,9 +24,11 @@ import type {
   OrgRole,
   Organization,
   Page,
+  RunControl,
   RunDetail,
   RunRead,
   RunStatus,
+  RunStop,
   ToolInfo,
   Usage,
   UserProfile,
@@ -53,6 +55,7 @@ export const keys = {
   run: (orgId: string, runId: string) => ["run", orgId, runId] as const,
   integrations: (orgId: string) => ["integrations", orgId] as const,
   integrationList: (orgId: string, limit: number) => ["integrations", orgId, limit] as const,
+  runControl: (orgId: string) => ["run-control", orgId] as const,
   usage: (orgId: string) => ["usage", orgId] as const,
   usageDays: (orgId: string, days: number) => ["usage", orgId, days] as const,
   approvals: (orgId: string) => ["approvals", orgId] as const,
@@ -662,5 +665,61 @@ export function useResetOrgLimits(orgId: string) {
   return useMutation({
     mutationFn: () => apiFetch<void>(`/organizations/${orgId}/limits`, { method: "DELETE" }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.usage(orgId) }),
+  });
+}
+
+// ---------- emergency stop ----------
+
+export const RUN_CONTROL_POLL_MS = 30_000;
+
+/** Whether this organization's runs are stopped. Anyone in the organization may ask. */
+export function useRunControl(orgId: string) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.runControl(orgId),
+    queryFn: () => apiFetch<RunControl>(`/organizations/${orgId}/run-controls`),
+    enabled,
+    refetchInterval: RUN_CONTROL_POLL_MS,
+  });
+}
+
+/** What changes when runs are stopped or resumed: the state itself, runs, approvals and usage. */
+async function refreshAfterRunControl(client: ReturnType<typeof useQueryClient>, orgId: string) {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: keys.runControl(orgId) }),
+    client.invalidateQueries({ queryKey: keys.runs(orgId) }),
+    client.invalidateQueries({ queryKey: keys.approvals(orgId) }),
+    client.invalidateQueries({ queryKey: keys.usage(orgId) }),
+  ]);
+}
+
+/** Stop every run of the organization. Owners and admins only; safe to repeat. */
+export function useStopRuns(orgId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<RunStop>(`/organizations/${orgId}/run-controls/stop`, { method: "POST" }),
+    onSuccess: async (result) => {
+      client.setQueryData<RunControl>(keys.runControl(orgId), {
+        stopped: result.stopped,
+        stopped_at: result.stopped_at,
+        stopped_by_id: result.stopped_by_id,
+        stopped_by_name: result.stopped_by_name,
+      });
+      await refreshAfterRunControl(client, orgId);
+    },
+  });
+}
+
+/** Let the organization start runs again. Runs the stop cancelled stay cancelled. */
+export function useResumeRuns(orgId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<RunControl>(`/organizations/${orgId}/run-controls/resume`, { method: "POST" }),
+    onSuccess: async (result) => {
+      client.setQueryData<RunControl>(keys.runControl(orgId), result);
+      await refreshAfterRunControl(client, orgId);
+    },
   });
 }

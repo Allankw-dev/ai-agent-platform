@@ -44,8 +44,9 @@ Phases 1 (foundation), 2 (accounts, organizations, roles, invitations), 3 (agent
 and 4 (tools and approvals) are complete. Phase 5 (run reliability and quotas) is in progress: 5A (a live event log and
 streaming for runs), 5B (organization limits, daily quotas, usage and provider limits) 5C (crash
 recovery: a lost worker's runs are taken over and finished, no action is ever carried out twice)
-and 5D (error reporting and traces that never carry what a person typed, and an audit-coverage
-check) are built. See `CLAUDE.md` for conventions and commands,
+5D (error reporting and traces that never carry what a person typed, and an audit-coverage
+check) and 5E (an emergency stop that cancels every open run of an organization and refuses new
+ones until resumed) are built. See `CLAUDE.md` for conventions and commands,
 and `docs/` for the architecture, ER diagram and the design of each phase.
 
 ## Structure

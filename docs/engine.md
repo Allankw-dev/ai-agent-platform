@@ -251,7 +251,7 @@ record of each change, numbered `seq` 1, 2, 3 ... per run with no gaps.
 | `approval.decided` | a person approved or rejected, or it expired or was cancelled (`data.decision`) |
 | `run.resumed` | a worker carried on after the decision |
 | `run.finished` | succeeded or failed (`data.status`) |
-| `run.cancelled` | cancelled; always the last event of such a run |
+| `run.cancelled` | cancelled. Nothing new starts after it. A run that was executing may still log the closing `step.finished` of the model call that was in flight |
 
 Rules the code keeps:
 
@@ -279,6 +279,45 @@ Reading it:
   (`frontend/src/lib/run-events.ts`). The run page refreshes when an event arrives, checks only
   every 30 seconds while connected, and falls back to checking every 2 seconds if no stream can be
   opened. Try it from PowerShell with `scripts/watch-run.ps1`.
+
+## Emergency stop
+
+Owners and admins can **stop all runs** of an organization (Phase 5E): the **Usage** tab, or
+`POST /organizations/{org}/run-controls/stop`. `POST .../run-controls/resume` lets runs start again,
+and `GET .../run-controls` says whether they are stopped and by whom (any member may ask; every page
+of the organization shows a banner while it is stopped).
+
+Stopping does three things in **one transaction**, under the per-organization run lock that run
+creation also takes:
+
+1. marks the organization stopped (`organizations.runs_stopped_at`, `runs_stopped_by_id`);
+2. cancels every open run (queued, running or waiting for approval), settling their approvals
+   (`cancelled`) and writing each run's `run.cancelled` event, as cancelling one run does;
+3. writes the audit entries: `org.runs_stopped` (with the number of runs cancelled), and
+   `run.cancelled` and `approval.cancelled` for each, marked `"reason": "emergency_stop"`.
+
+While stopped, creating a run is refused with `409 org_runs_stopped`. Because creation takes the same
+lock before it looks at the mark, a run is either created before the stop (and the stop cancels it)
+or after (and is refused): nothing slips through between the two. That is why no check is needed in
+the worker: a stopped organization has no open runs, so there is nothing to claim, resume or
+recover. A task already queued finds its run cancelled and does nothing; an approval cannot be
+decided any more (`409 approval_cancelled`), so nothing resumes.
+
+- **Executing runs** are told by their cancellation. The engine looks before every model call and,
+  since 5E, before **every tool call** too, so a cancelled run does not go on through the rest of a
+  reply's tool calls. (Before, cancelling while the model was answering still started the tool call
+  it had asked for.) An action that is already **in flight** (a request or message already sent)
+  cannot be recalled: it finishes, and nothing after it starts.
+- **Resuming** only lets runs start again. Runs the stop cancelled stay cancelled; there is no undo.
+- Stopping and resuming are safe to repeat: a second stop cancels nothing new and keeps the original
+  time and person on record.
+- Schedules and webhooks (Phase 6) start runs through the same `create_run`, so they are refused
+  while stopped without any extra code.
+- Disabling an integration already takes effect on the next tool call, because the engine reads it
+  when the tool runs, so a single provider can also be switched off instantly.
+- The stop is stored on `organizations`, not on `org_limits` as first designed: that table has no
+  row until limits are customized, and "reset limits to the platform defaults" deletes it, which
+  would have switched the stop off as a side effect. A test covers exactly that.
 
 ## Lifecycle and failure handling
 

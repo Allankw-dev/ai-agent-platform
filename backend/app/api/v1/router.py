@@ -9,6 +9,7 @@ from app.api.v1 import (
     invitations,
     organizations,
     quotas,
+    run_controls,
     runs,
     tools,
 )
@@ -20,6 +21,7 @@ api_router.include_router(organizations.router)
 api_router.include_router(invitations.router)
 api_router.include_router(agents.router)
 api_router.include_router(runs.router)
+api_router.include_router(run_controls.router)
 api_router.include_router(integrations.router)
 api_router.include_router(approvals.router)
 api_router.include_router(tools.router)
