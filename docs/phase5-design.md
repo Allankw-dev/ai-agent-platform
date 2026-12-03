@@ -215,17 +215,35 @@ more yet. Revisit in Phase 6 when triggers call external APIs.
 
 ## 5E. Emergency stop
 
-New fields on `org_limits`: `runs_paused_at`, `runs_paused_by_id`. Owners and admins can **Stop
-all runs** (with a confirmation dialog) and **Resume**.
+**Built** (see `docs/engine.md`, "Emergency stop"). Owners and admins can **Stop all runs** (with a
+confirmation step) and **Resume**.
 
 While stopped:
 - Creating a run is refused (`409 org_runs_stopped`).
-- Open runs (queued, running, awaiting approval) are cancelled, with their approvals.
-- A worker claiming a queued or resumed run for a stopped organization cancels it instead.
-- Approving still records the decision but the run is not resumed.
+- Open runs (queued, running, awaiting approval) are cancelled, with their approvals, in the same
+  transaction that marks the organization stopped.
+- A queued task that reaches a worker finds its run cancelled and does nothing. Approving is refused
+  because the approval was cancelled with its run, so nothing resumes.
+
+Differences from the design above, and why:
+
+- **The stop lives on `organizations`** (`runs_stopped_at`, `runs_stopped_by_id`, migration `0014`),
+  not on `org_limits`. `org_limits` has no row until an admin customizes the limits, and "reset to
+  platform defaults" deletes the row, which would have switched the stop off.
+- **No check in the worker.** The design had a worker cancel a run it claimed for a stopped
+  organization. Under the shared run lock a stopped organization has no open runs at all, so
+  there is nothing to claim; the claim and resume queries already refuse a cancelled run.
+  "Approving still records the decision but the run is not resumed" became "approving is refused
+  (`approval_cancelled`)", which is clearer for the person clicking.
+- **The engine checks for cancellation before every tool call**, not only before every model call.
+  This also fixed an existing gap: cancelling a run during a model call still started the tool call
+  the model asked for.
+- New permission `runs:stop` (owner, admin). Everyone who can view runs can read the state.
+- Audited: `org.runs_stopped`, `org.runs_resumed`, and `run.cancelled` / `approval.cancelled` per
+  run with `reason: emergency_stop`.
 
 Disabling an integration already takes effect on the next tool call, because the engine reads it
-when the tool runs. That covers "disable a tool instantly" for provider tools. Audited.
+when the tool runs. That covers "disable a tool instantly" for provider tools.
 
 ---
 
@@ -234,6 +252,7 @@ when the tool runs. That covers "disable a tool instantly" for provider tools. A
 - `0011`: `run_events`, `agent_runs.event_seq`, `org_limits`, `agent_runs.reserved_tokens`,
   `reserved_cost_micro`; RLS and grants; downgrade tested.
 - `0012`: `agent_runs.attempt`.
+- `0014`: `organizations.runs_stopped_at`, `runs_stopped_by_id` (5E).
 - Every migration goes up, down, up, and `alembic check` passes. RLS tests cover the new tables.
 
 ## Tests (named in advance)

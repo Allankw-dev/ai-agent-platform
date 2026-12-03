@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import { useCurrentOrg } from "@/features/orgs/org-context";
 import { LimitsForm, LimitsSummary } from "@/features/usage/limits-form";
+import { RunStopCard } from "@/features/usage/run-stop-card";
 import { useUsage } from "@/lib/api/queries";
 import type { Usage, UsageDay } from "@/lib/api/types";
 import { canManageLimits, canViewUsage } from "@/lib/permissions";
@@ -39,6 +40,7 @@ function UsageView({ orgId, mayManage }: { orgId: string; mayManage: boolean }) 
           limits that keep it in check.
         </p>
       </div>
+      {mayManage && <RunStopCard orgId={orgId} />}
       {usage.isPending && <Spinner label="Loading usage" />}
       <ErrorNotice error={usage.error} />
       {usage.data && (

@@ -89,4 +89,4 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
       decisions accepted as recommended). [x] 5A run events and streaming (accepted), [x] 5B limits and quotas
       (accepted), [x] 5C crash recovery and idempotency (accepted), [x] 5D observability and audit
       (built, awaiting acceptance),
-      [ ] 5E emergency stop
+      [x] 5E emergency stop (built, awaiting acceptance)

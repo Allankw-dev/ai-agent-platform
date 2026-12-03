@@ -27,6 +27,7 @@ from app.schemas.quota import (
     UsageToday,
 )
 from app.services import audit
+from app.services import run_controls as run_control_service
 
 USAGE_AGENT_ROWS = 10
 MICRO = Decimal(1_000_000)
@@ -119,6 +120,8 @@ async def reserve_for_run(
     """
     settings = get_settings()
     await quota_repo.lock_org_runs(session, org_id)
+    # Looked at only after taking the lock, so it cannot interleave with an emergency stop.
+    await run_control_service.refuse_if_stopped(session, org_id)
     limits = await effective_org_limits(session, org_id, settings)
 
     busy = await quota_repo.busy_runs(session, org_id)

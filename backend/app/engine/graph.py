@@ -621,6 +621,11 @@ def build_graph(deps: EngineDeps) -> Any:
                     "tool_calls": used,
                     "resume": None,
                 }
+            # Looked at before every tool call, not only before every model call, so a cancelled
+            # run (a person cancelling it, or the organization's emergency stop) does not go on
+            # through the rest of a reply's tool calls.
+            if await recorder.is_cancelled():
+                return {"outcome": Outcome.CANCELLED.value, "tool_calls": used, "resume": None}
             raw = remaining.pop(0)
             used += 1
             call = ToolCall(id=raw["id"], name=raw["name"], args=raw["args"])

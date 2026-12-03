@@ -322,7 +322,7 @@ def test_tracing_is_wanted_only_when_something_will_receive_it() -> None:
     assert obs.tracing_wanted(Settings(otel_exporter_otlp_endpoint="http://jaeger:4318"))
     assert obs.tracing_wanted(Settings(sentry_dsn=DSN, sentry_traces_enabled=True))
     assert not obs.tracing_wanted(Settings(sentry_dsn=DSN, sentry_traces_enabled=False))
-    assert not obs.tracing_wanted(Settings(sentry_traces_enabled=True))
+    assert not obs.tracing_wanted(Settings(sentry_dsn=None, sentry_traces_enabled=True))
 
 
 def test_without_a_destination_no_instrumentation_is_installed(

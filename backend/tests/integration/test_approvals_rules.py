@@ -412,7 +412,9 @@ async def test_a_run_cancelled_while_the_action_was_being_proposed_asks_nobody(
     run = await workspace.detail(run_id)
     assert run["status"] == "cancelled"
     assert workspace.api.scalar("SELECT count(*) FROM approvals WHERE status = 'pending'") == 0
-    assert [s["status"] for s in tool_steps(run)] == ["skipped"]
+    # The engine looks before every tool call (Phase 5E), so a cancelled run never starts the
+    # call at all, where it used to start it and record it as skipped.
+    assert tool_steps(run) == []
 
 
 # ---------- a worker dying mid-way ----------

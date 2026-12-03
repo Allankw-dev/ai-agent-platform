@@ -25,6 +25,7 @@ class Permission(enum.StrEnum):
     AGENTS_MANAGE = "agents:manage"  # create, edit, version, roll back, duplicate, enable, delete
     RUNS_VIEW = "runs:view"
     RUNS_CREATE = "runs:create"  # start and cancel runs
+    RUNS_STOP = "runs:stop"  # emergency stop: cancel every open run and refuse new ones; resume
     APPROVALS_VIEW = "approvals:view"  # see approval requests and their exact arguments
     APPROVALS_DECIDE = "approvals:decide"  # approve or reject an agent's action
     INTEGRATIONS_VIEW = "integrations:view"  # list integrations (never their secrets)
@@ -45,6 +46,9 @@ GRANTS: dict[Permission, frozenset[OrgRole]] = {
     Permission.AGENTS_MANAGE: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
     Permission.RUNS_VIEW: _ALL,
     Permission.RUNS_CREATE: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
+    # Stopping everything is a big switch, so only owners and admins have it (developers can still
+    # cancel the runs they can see, one at a time).
+    Permission.RUNS_STOP: frozenset({OrgRole.OWNER, OrgRole.ADMIN}),
     # Developers can see what is waiting (they can already see run steps, which hold the same
     # arguments) but only owners and admins decide. The agent itself can never decide: deciding
     # needs a signed-in person's token.

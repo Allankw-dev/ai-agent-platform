@@ -53,6 +53,9 @@ export const canViewUsage = (role: OrgRole) =>
 /** Change or reset the organization's run limits. */
 export const canManageLimits = (role: OrgRole) => role === "owner" || role === "admin";
 
+/** Stop every run in the organization at once, and let runs start again. */
+export const canStopRuns = (role: OrgRole) => role === "owner" || role === "admin";
+
 /** See approval requests and their exact arguments. Members cannot. */
 export const canViewApprovals = (role: OrgRole) =>
   role === "owner" || role === "admin" || role === "developer";

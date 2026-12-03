@@ -17,6 +17,7 @@ OWNER, ADMIN, DEVELOPER, MEMBER = OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPE
         (Permission.AGENTS_MANAGE, {OWNER, ADMIN, DEVELOPER}),
         (Permission.RUNS_VIEW, {OWNER, ADMIN, DEVELOPER, MEMBER}),
         (Permission.RUNS_CREATE, {OWNER, ADMIN, DEVELOPER}),
+        (Permission.RUNS_STOP, {OWNER, ADMIN}),
         (Permission.APPROVALS_VIEW, {OWNER, ADMIN, DEVELOPER}),
         (Permission.APPROVALS_DECIDE, {OWNER, ADMIN}),
         (Permission.INTEGRATIONS_VIEW, {OWNER, ADMIN, DEVELOPER}),
