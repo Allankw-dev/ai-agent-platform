@@ -160,8 +160,15 @@ def test_cannot_update_or_delete_another_organizations_rows(world: World) -> Non
         )
         assert updated.rowcount == 0
         for table in TENANT_TABLES:
-            if table in ("audit_logs", "agent_versions", "agent_tools", "run_events"):
-                continue  # append-only / immutable, covered separately
+            if table in (
+                "audit_logs",
+                "agent_versions",
+                "agent_tools",
+                "run_events",
+                "deployments",  # retired, never deleted
+                "deployment_releases",  # append-only history
+            ):
+                continue  # the application role cannot delete these, covered separately
             deleted = conn.execute(
                 text(f"DELETE FROM {table} WHERE org_id = :o"), {"o": world.b.org}
             )
@@ -176,6 +183,34 @@ def test_cannot_update_or_delete_another_organizations_rows(world: World) -> Non
         assert (
             _scalar(conn, "SELECT count(*) FROM agent_runs WHERE org_id = :o", o=world.b.org) == 1
         )
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE deployment_releases SET note = 'rewritten'",
+        "DELETE FROM deployment_releases",
+        "DELETE FROM deployments",
+    ],
+)
+def test_deployment_history_cannot_be_rewritten_or_deleted_by_the_application(
+    world: World, statement: str
+) -> None:
+    with pytest.raises(ProgrammingError), acting_as(world, org=world.a.org) as conn:
+        conn.execute(text(statement))
+
+
+def test_release_history_and_deployments_cannot_be_rewritten_or_deleted(world: World) -> None:
+    """The application role may add releases but never change or remove them (Phase 6A)."""
+    for statement in (
+        "UPDATE deployment_releases SET note = 'rewritten'",
+        "DELETE FROM deployment_releases",
+        "DELETE FROM deployments",
+    ):
+        with pytest.raises(ProgrammingError), acting_as(world, org=world.a.org) as conn:
+            conn.execute(text(statement))
+    with world.owner.connect() as conn:
+        assert _scalar(conn, "SELECT count(*) FROM deployment_releases") == 2
 
 
 def test_cannot_move_a_row_into_another_organization(world: World) -> None:

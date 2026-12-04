@@ -7,6 +7,8 @@ from app.models import Base
 from tests.integration.conftest import alembic_config
 
 EXPECTED_TABLES = {
+    "deployments",
+    "deployment_releases",
     "users",
     "organizations",
     "organization_members",

@@ -66,6 +66,16 @@ describe("OrgShell", () => {
     expect(screen.getByRole("link", { name: "Members" })).not.toHaveAttribute("aria-current");
   });
 
+  it("has a Deployments tab that stays highlighted on a deployment's page", async () => {
+    nav.pathname = "/orgs/org-1/deployments/dep-1";
+    routeApi({ "GET /organizations/org-1": ORG });
+    renderWithQuery(<OrgShell>x</OrgShell>);
+    const tab = await screen.findByRole("link", { name: "Deployments" });
+    expect(tab).toHaveAttribute("href", "/orgs/org-1/deployments");
+    expect(tab).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Agents" })).not.toHaveAttribute("aria-current");
+  });
+
   it("has a Runs tab that stays highlighted on a single run's page", async () => {
     nav.pathname = "/orgs/org-1/runs/run-9";
     routeApi({ "GET /organizations/org-1": ORG });

@@ -51,6 +51,7 @@ export function OrgShell({ children }: { children: React.ReactNode }) {
   const tabs: { href: string; label: string; exact: boolean; count?: number }[] = [
     { href: `/orgs/${org.id}`, label: "Overview", exact: true },
     { href: `/orgs/${org.id}/agents`, label: "Agents", exact: false },
+    { href: `/orgs/${org.id}/deployments`, label: "Deployments", exact: false },
     { href: `/orgs/${org.id}/runs`, label: "Runs", exact: false },
     ...(canViewApprovals(org.role)
       ? [

@@ -28,6 +28,8 @@ class RunRead(BaseModel):
     agent_name: str
     agent_version_id: uuid.UUID
     agent_version: int
+    # Set when the run was started through a deployment.
+    deployment_id: uuid.UUID | None
     status: RunStatus
     trigger: RunTrigger
     input: dict[str, Any]

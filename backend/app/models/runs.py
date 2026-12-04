@@ -41,6 +41,8 @@ class AgentRun(UUIDPrimaryKeyMixin, TenantMixin, Base):
 
     agent_id: Mapped[uuid.UUID] = mapped_column(index=True)
     agent_version_id: Mapped[uuid.UUID]
+    # Set when the run was started through a deployment (Phase 6A); null for runs of an agent.
+    deployment_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     status: Mapped[RunStatus] = mapped_column(
         enum_column(RunStatus, "status"), server_default=RunStatus.QUEUED.value
     )
@@ -81,6 +83,7 @@ class AgentRun(UUIDPrimaryKeyMixin, TenantMixin, Base):
     __table_args__ = (
         tenant_fk("agent_id", "agents"),
         tenant_fk("agent_version_id", "agent_versions"),
+        tenant_fk("deployment_id", "deployments"),
         UniqueConstraint("id", "org_id", name="uq_agent_runs_id_org_id"),
         UniqueConstraint("org_id", "idempotency_key", name="uq_agent_runs_org_id_idempotency_key"),
         CheckConstraint("input_tokens >= 0 AND output_tokens >= 0", name="tokens_non_negative"),

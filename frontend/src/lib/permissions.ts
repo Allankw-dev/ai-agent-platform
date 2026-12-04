@@ -53,6 +53,10 @@ export const canViewUsage = (role: OrgRole) =>
 /** Change or reset the organization's run limits. */
 export const canManageLimits = (role: OrgRole) => role === "owner" || role === "admin";
 
+/** Publish, roll back, pause, resume and retire deployments. Everyone can see them. */
+export const canManageDeployments = (role: OrgRole) =>
+  role === "owner" || role === "admin" || role === "developer";
+
 /** Stop every run in the organization at once, and let runs start again. */
 export const canStopRuns = (role: OrgRole) => role === "owner" || role === "admin";
 

@@ -1,6 +1,7 @@
 import asyncio
 import uuid
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
 import structlog
 from sqlalchemy import update
@@ -29,6 +30,17 @@ log = structlog.get_logger()
 Dispatcher = Callable[[uuid.UUID, uuid.UUID], Awaitable[None]]
 
 RUNNABLE = (AgentStatus.DRAFT, AgentStatus.ACTIVE)
+
+
+@dataclass(frozen=True)
+class DeploymentTarget:
+    """A run started through a deployment: its agent, and the version the deployment pins."""
+
+    deployment_id: uuid.UUID
+    agent_id: uuid.UUID
+    agent_version_id: uuid.UUID
+
+
 MAX_IDEMPOTENCY_KEY = 200
 
 
@@ -56,6 +68,7 @@ def run_read(run: AgentRun, version_number: int, agent_name: str) -> RunRead:
         agent_name=agent_name,
         agent_version_id=run.agent_version_id,
         agent_version=version_number,
+        deployment_id=run.deployment_id,
         status=run.status,
         trigger=run.trigger,
         input=run.input,
@@ -131,22 +144,29 @@ async def create_run(
     body: RunCreate,
     idempotency_key: str | None,
     dispatch: Dispatcher,
+    *,
+    deployment: DeploymentTarget | None = None,
 ) -> tuple[RunRead, bool]:
-    """Queue a run of the agent's current version. Returns (run, created)."""
+    """Queue a run of the agent's current version, or of the version a deployment pins.
+
+    Returns (run, created).
+    """
+    deployment_id = deployment.deployment_id if deployment else None
     if idempotency_key is not None and not (0 < len(idempotency_key) <= MAX_IDEMPOTENCY_KEY):
         raise ApiError(422, "invalid_idempotency_key", "The Idempotency-Key header is invalid.")
 
     if idempotency_key:
         existing = await run_repo.get_by_idempotency_key(session, ctx.org_id, idempotency_key)
         if existing is not None:
-            return await _existing(session, existing, agent_id), False
+            return await _existing(session, existing, agent_id, deployment_id), False
 
     agent = await agent_repo.get(session, ctx.org_id, agent_id)
     if agent is None:
         raise ApiError(404, "agent_not_found", "Agent not found.")
-    if agent.status not in RUNNABLE or agent.current_version_id is None:
+    version_id = deployment.agent_version_id if deployment else agent.current_version_id
+    if agent.status not in RUNNABLE or version_id is None:
         raise ApiError(409, "agent_not_runnable", "Only draft or active agents can be run.")
-    version = await agent_repo.get_version_by_id(session, ctx.org_id, agent.current_version_id)
+    version = await agent_repo.get_version_by_id(session, ctx.org_id, version_id)
     if version is None:  # pragma: no cover - the foreign key makes this impossible
         raise ApiError(409, "agent_not_runnable", "The agent has no version to run.")
     if not provider_ready(version.provider):
@@ -164,7 +184,8 @@ async def create_run(
     run = AgentRun(
         org_id=ctx.org_id,
         agent_id=agent.id,
-        agent_version_id=agent.current_version_id,
+        agent_version_id=version_id,
+        deployment_id=deployment_id,
         status=RunStatus.QUEUED,
         trigger=RunTrigger(body.trigger),
         reserved_tokens=reservation.tokens,
@@ -186,7 +207,7 @@ async def create_run(
         )
         if existing is None:
             raise
-        return await _existing(session, existing, agent_id), False
+        return await _existing(session, existing, agent_id, deployment_id), False
 
     await run_events.emit(session, run.id, RunEventType.QUEUED)
     await audit.record(
@@ -196,7 +217,11 @@ async def create_run(
         action="run.created",
         resource_type="run",
         resource_id=run.id,
-        details={"agent_id": str(agent.id), "trigger": body.trigger},
+        details={
+            "agent_id": str(agent.id),
+            "trigger": body.trigger,
+            **({"deployment_id": str(deployment_id)} if deployment_id else {}),
+        },
     )
     await session.commit()  # the worker must be able to see the run before it is dispatched
 
@@ -224,10 +249,18 @@ async def create_run(
     return run_read(run, number, agent_name), True
 
 
-async def _existing(session: AsyncSession, run: AgentRun, agent_id: uuid.UUID) -> RunRead:
+async def _existing(
+    session: AsyncSession, run: AgentRun, agent_id: uuid.UUID, deployment_id: uuid.UUID | None
+) -> RunRead:
     if run.agent_id != agent_id:
         raise ApiError(
             409, "idempotency_key_reused", "That Idempotency-Key was used for a different agent."
+        )
+    if run.deployment_id != deployment_id:
+        raise ApiError(
+            409,
+            "idempotency_key_reused",
+            "That Idempotency-Key was used for a different deployment.",
         )
     number, agent_name = await run_repo.labels(session, run)
     return run_read(run, number, agent_name)

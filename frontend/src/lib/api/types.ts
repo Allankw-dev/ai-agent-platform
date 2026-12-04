@@ -166,6 +166,8 @@ export type RunRead = {
   agent_name: string;
   agent_version_id: string;
   agent_version: number;
+  // Set when the run was started through a deployment.
+  deployment_id: string | null;
   status: RunStatus;
   trigger: "manual" | "test" | "api";
   input: { message?: string };
@@ -318,3 +320,44 @@ export type RunControl = {
 };
 /** The result of stopping: the state afterwards, and how many open runs it cancelled. */
 export type RunStop = RunControl & { cancelled_runs: number };
+
+export type DeploymentStatus = "active" | "paused" | "retired";
+export type ReleaseAction = "publish" | "rollback";
+
+/** A published agent: a stable name that runs one pinned version of an agent. */
+export type Deployment = {
+  id: string;
+  agent_id: string;
+  agent_name: string;
+  slug: string;
+  name: string;
+  status: DeploymentStatus;
+  /** What the deployment runs now (its newest release). */
+  version_id: string;
+  version: number;
+  released_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+/** One publishing of a version to a deployment. The history is never rewritten. */
+export type Release = {
+  id: string;
+  sequence: number;
+  action: ReleaseAction;
+  agent_version_id: string;
+  agent_version: number;
+  note: string | null;
+  released_by_id: string | null;
+  released_by_name: string | null;
+  released_at: string;
+  is_current: boolean;
+};
+
+export type DeploymentInput = {
+  agent_id: string;
+  name: string;
+  slug?: string;
+  version_id?: string;
+  note?: string;
+};

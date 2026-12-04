@@ -9,6 +9,7 @@ export function run(overrides: Partial<RunRead> = {}): RunRead {
     agent_name: "Business helper",
     agent_version_id: "ver-2",
     agent_version: 2,
+    deployment_id: null,
     status: "succeeded",
     trigger: "manual",
     input: { message: "What is 16% VAT on KES 12,500?" },
