@@ -50,6 +50,17 @@ class RunTrigger(enum.StrEnum):
     API = "api"
 
 
+class DeploymentStatus(enum.StrEnum):
+    ACTIVE = "active"
+    PAUSED = "paused"  # refuses new runs from every trigger until resumed
+    RETIRED = "retired"  # permanent; the slug stays reserved
+
+
+class ReleaseAction(enum.StrEnum):
+    PUBLISH = "publish"
+    ROLLBACK = "rollback"
+
+
 class StepType(enum.StrEnum):
     LLM_CALL = "llm_call"
     TOOL_CALL = "tool_call"

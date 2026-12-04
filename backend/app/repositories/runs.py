@@ -47,11 +47,14 @@ async def list_for_org(
     offset: int,
     *,
     agent_id: uuid.UUID | None = None,
+    deployment_id: uuid.UUID | None = None,
     status: RunStatus | None = None,
 ) -> tuple[list[tuple[AgentRun, int, str]], int]:
     base = select(AgentRun).where(AgentRun.org_id == org_id)
     if agent_id is not None:
         base = base.where(AgentRun.agent_id == agent_id)
+    if deployment_id is not None:
+        base = base.where(AgentRun.deployment_id == deployment_id)
     if status is not None:
         base = base.where(AgentRun.status == status)
     total = await session.scalar(select(func.count()).select_from(base.subquery()))

@@ -55,11 +55,18 @@ async def list_runs(
     limit: LimitQuery = 50,
     offset: OffsetQuery = 0,
     agent_id: uuid.UUID | None = None,
+    deployment_id: uuid.UUID | None = None,
     status: RunStatus | None = None,
 ) -> Page[RunRead]:
     await run_service.reap_orphaned_runs(session, ctx)
     rows, total = await run_repo.list_for_org(
-        session, ctx.org_id, limit, offset, agent_id=agent_id, status=status
+        session,
+        ctx.org_id,
+        limit,
+        offset,
+        agent_id=agent_id,
+        deployment_id=deployment_id,
+        status=status,
     )
     items = [run_service.run_read(run, number, name) for run, number, name in rows]
     return Page(items=items, total=total, limit=limit, offset=offset)

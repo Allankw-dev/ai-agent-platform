@@ -25,6 +25,7 @@ from app.schemas.agent import (
     VersionSummary,
 )
 from app.services import audit
+from app.services import deployments as deployment_service
 
 
 def _not_found() -> ApiError:
@@ -516,4 +517,6 @@ async def delete_agent(session: AsyncSession, ctx: OrgContext, agent_id: uuid.UU
         resource_id=agent.id,
         details={"name": agent.name},
     )
+    # A deleted agent cannot run, so what was published from it is retired with it.
+    await deployment_service.retire_for_deleted_agent(session, ctx, agent.id)
     await session.commit()

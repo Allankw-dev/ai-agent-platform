@@ -15,6 +15,8 @@ grants nothing inside organizations today.
 | Create, edit, version, roll back, duplicate, enable/disable, delete agents | yes | yes | yes | no |
 | View runs and their steps | yes | yes | yes | yes |
 | Start and cancel runs | yes | yes | yes | no |
+| See deployments and their release history | yes | yes | yes | yes |
+| Publish, roll back, pause, resume and retire deployments | yes | yes | yes | no |
 | Emergency stop: cancel every open run and refuse new ones, and resume | yes | yes | no | no |
 | See approval requests and their exact arguments | yes | yes | yes | no |
 | Approve or reject an agent's action | yes | yes | no | no |

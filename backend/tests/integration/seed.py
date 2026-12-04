@@ -18,6 +18,8 @@ TENANT_TABLES = (
     "run_steps",
     "run_events",
     "org_limits",
+    "deployments",
+    "deployment_releases",
     "approvals",
     "conversations",
     "messages",
@@ -82,6 +84,21 @@ def seed_org(conn: Connection, slug: str, tool: uuid.UUID) -> OrgData:
             "VALUES (:o, :i, 'api_key', decode('00', 'hex'))"
         ),
         {"o": org, "i": integration},
+    )
+    deployment = _one(
+        conn,
+        "INSERT INTO deployments (org_id, agent_id, slug, name) "
+        "VALUES (:o, :a, 'bot-prod', 'Bot') RETURNING id",
+        o=org,
+        a=agent,
+    )
+    conn.execute(
+        text(
+            "INSERT INTO deployment_releases "
+            "(org_id, deployment_id, agent_version_id, sequence, action) "
+            "VALUES (:o, :d, :v, 1, 'publish')"
+        ),
+        {"o": org, "d": deployment, "v": version},
     )
     conversation = _one(
         conn,

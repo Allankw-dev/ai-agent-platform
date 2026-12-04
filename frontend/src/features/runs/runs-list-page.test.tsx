@@ -36,6 +36,7 @@ const RUN_LIST = [
     agent_id: "agent-2",
     agent_name: "Report writer",
     agent_version: 1,
+    deployment_id: null,
     status: "failed",
     input: { message: "Write the weekly report" },
     error: "The model 'x' is overloaded right now (HTTP 503).",

@@ -12,6 +12,9 @@ import type {
   AgentRead,
   AgentStatus,
   Approval,
+  Deployment,
+  DeploymentInput,
+  DeploymentStatus,
   ApprovalStatus,
   Integration,
   IntegrationProvider,
@@ -24,6 +27,7 @@ import type {
   OrgRole,
   Organization,
   Page,
+  Release,
   RunControl,
   RunDetail,
   RunRead,
@@ -55,6 +59,12 @@ export const keys = {
   run: (orgId: string, runId: string) => ["run", orgId, runId] as const,
   integrations: (orgId: string) => ["integrations", orgId] as const,
   integrationList: (orgId: string, limit: number) => ["integrations", orgId, limit] as const,
+  deployments: (orgId: string) => ["deployments", orgId] as const,
+  deploymentList: (orgId: string, filters: unknown) =>
+    ["deployments", orgId, "list", filters] as const,
+  deployment: (orgId: string, id: string) => ["deployments", orgId, "one", id] as const,
+  releases: (orgId: string, id: string, limit: number) =>
+    ["deployments", orgId, "releases", id, limit] as const,
   runControl: (orgId: string) => ["run-control", orgId] as const,
   usage: (orgId: string) => ["usage", orgId] as const,
   usageDays: (orgId: string, days: number) => ["usage", orgId, days] as const,
@@ -721,5 +731,105 @@ export function useResumeRuns(orgId: string) {
       client.setQueryData<RunControl>(keys.runControl(orgId), result);
       await refreshAfterRunControl(client, orgId);
     },
+  });
+}
+
+// ---------- deployments ----------
+
+export type DeploymentFilters = { status?: DeploymentStatus; limit: number };
+
+export function useDeployments(orgId: string, filters: DeploymentFilters) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.deploymentList(orgId, filters),
+    queryFn: () =>
+      apiFetch<Page<Deployment>>(`/organizations/${orgId}/deployments`, {
+        query: { limit: filters.limit, status: filters.status },
+      }),
+    enabled,
+  });
+}
+
+export function useDeployment(orgId: string, deploymentId: string) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.deployment(orgId, deploymentId),
+    queryFn: () => apiFetch<Deployment>(`/organizations/${orgId}/deployments/${deploymentId}`),
+    enabled,
+  });
+}
+
+export function useReleases(orgId: string, deploymentId: string, limit: number) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.releases(orgId, deploymentId, limit),
+    queryFn: () =>
+      apiFetch<Page<Release>>(`/organizations/${orgId}/deployments/${deploymentId}/releases`, {
+        query: { limit },
+      }),
+    enabled,
+  });
+}
+
+/** Everything about deployments is refetched after a change: lists, the page, its history. */
+function useRefreshDeployments(orgId: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.deployments(orgId) });
+}
+
+export function useCreateDeployment(orgId: string) {
+  const refresh = useRefreshDeployments(orgId);
+  return useMutation({
+    mutationFn: (input: DeploymentInput) =>
+      apiFetch<Deployment>(`/organizations/${orgId}/deployments`, { method: "POST", body: input }),
+    onSuccess: refresh,
+  });
+}
+
+export function usePublishVersion(orgId: string, deploymentId: string) {
+  const refresh = useRefreshDeployments(orgId);
+  return useMutation({
+    mutationFn: (input: { version_id: string; note?: string }) =>
+      apiFetch<Deployment>(`/organizations/${orgId}/deployments/${deploymentId}/releases`, {
+        method: "POST",
+        body: input,
+      }),
+    onSuccess: refresh,
+  });
+}
+
+export function useRollbackDeployment(orgId: string, deploymentId: string) {
+  const refresh = useRefreshDeployments(orgId);
+  return useMutation({
+    mutationFn: (input: { release_id?: string; note?: string } = {}) =>
+      apiFetch<Deployment>(`/organizations/${orgId}/deployments/${deploymentId}/rollback`, {
+        method: "POST",
+        body: input,
+      }),
+    onSuccess: refresh,
+  });
+}
+
+export function useChangeDeploymentState(orgId: string, deploymentId: string) {
+  const refresh = useRefreshDeployments(orgId);
+  return useMutation({
+    mutationFn: (change: "pause" | "resume" | "retire") =>
+      apiFetch<Deployment>(`/organizations/${orgId}/deployments/${deploymentId}/${change}`, {
+        method: "POST",
+      }),
+    onSuccess: refresh,
+  });
+}
+
+export function useRunDeployment(orgId: string, deploymentId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { message: string; idempotencyKey: string }) =>
+      apiFetch<RunRead>(`/organizations/${orgId}/deployments/${deploymentId}/runs`, {
+        method: "POST",
+        body: { message: input.message },
+        headers: { "Idempotency-Key": input.idempotencyKey },
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.runs(orgId) }),
   });
 }
