@@ -43,6 +43,9 @@ class AgentRun(UUIDPrimaryKeyMixin, TenantMixin, Base):
     agent_version_id: Mapped[uuid.UUID]
     # Set when the run was started through a deployment (Phase 6A); null for runs of an agent.
     deployment_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    # What started the run when it was not a person: the API key (Phase 6B), later the schedule or
+    # webhook. Not a foreign key because it points at different tables.
+    trigger_ref: Mapped[uuid.UUID | None] = mapped_column()
     status: Mapped[RunStatus] = mapped_column(
         enum_column(RunStatus, "status"), server_default=RunStatus.QUEUED.value
     )

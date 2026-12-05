@@ -2,6 +2,7 @@
 
 from app.models import (
     agents,
+    api_keys,
     conversations,
     deployments,
     identity,
@@ -15,6 +16,7 @@ from app.models.base import Base
 __all__ = [
     "Base",
     "agents",
+    "api_keys",
     "conversations",
     "deployments",
     "identity",

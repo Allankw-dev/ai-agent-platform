@@ -361,3 +361,37 @@ export type DeploymentInput = {
   version_id?: string;
   note?: string;
 };
+
+export type ApiKeyScope = "runs:create" | "runs:read";
+export type ApiKeyStatus = "active" | "revoked" | "expired";
+
+/** A secret that lets a program call the organization's deployments. Never carries the key. */
+export type ApiKey = {
+  id: string;
+  name: string;
+  /** The start of the key, to tell keys apart. */
+  prefix: string;
+  scopes: ApiKeyScope[];
+  /** null means every deployment; otherwise the only ones this key may call. */
+  deployment_ids: string[] | null;
+  status: ApiKeyStatus;
+  expires_at: string | null;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  rate_limit_per_minute: number | null;
+  rotated_from_id: string | null;
+  created_by_id: string | null;
+  created_by_name: string | null;
+  created_at: string;
+};
+
+/** Returned once, when a key is created or rotated. `secret` cannot be shown again. */
+export type ApiKeyCreated = ApiKey & { secret: string };
+
+export type ApiKeyInput = {
+  name: string;
+  scopes: ApiKeyScope[];
+  deployment_ids?: string[];
+  expires_at?: string;
+  rate_limit_per_minute?: number;
+};

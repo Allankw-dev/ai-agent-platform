@@ -1,8 +1,8 @@
 # Phase 6 design: deployments, triggers, evaluations, and the remainders
 
 Status: **proposed**; being built one step at a time, each as its own pull request. The decisions in
-section 8 were taken as recommended ("go on"). **6A (deployments) is built**, see
-`docs/deployments.md`; the rest is not started.
+section 8 were taken as recommended ("go on"). **6A (deployments)** and **6B (API keys)** are built, see
+`docs/deployments.md` and `docs/api-keys.md`; the rest is not started.
 
 Phase 5 is complete in code (5E awaits your acceptance). `CLAUDE.md` says a phase starts only after
 the previous one is tested, so building starts once 5D and 5E are merged and green on your side.
@@ -87,6 +87,24 @@ there is something published to schedule, so they swap.)
 - Frontend: a Deployments tab per agent (publish, history, roll back, pause) and the public URL.
 
 ### 6B API keys and the run endpoint
+
+**Built.** Differences from what follows, and why:
+
+- **Lookup by hash through a row level security policy, not `SECURITY DEFINER` functions** (section
+  3.6). Invitations already work this way: the session carries the SHA-256 of what was presented in
+  a transaction-local setting (`app.api_key_hash`), and a `SELECT` policy shows the one row with that
+  hash. A `SECURITY DEFINER` function would have been blind under `FORCE ROW LEVEL SECURITY` unless
+  its owner has `BYPASSRLS`, which I cannot confirm on hosted Supabase. The policy needs nothing
+  special, and a test proves the hash opens that one row and nothing around it.
+- **A scope the key lacks answers `403 insufficient_scope`**, not the uniform `401`. The 401 is for a
+  key that does not authenticate (missing, malformed, unknown, revoked, expired); a genuine key is
+  already known to its holder, so telling it what it may not do is useful and leaks nothing. A
+  restricted key calling another deployment still gets the same `404` as an unknown slug.
+- **A plain SHA-256 of the key**, not a salted slow hash: the key is 32 random bytes, so there is
+  nothing to brute-force, and the hash has to be a lookup key.
+- **Idempotency keys are private to each API key** (stored as `<key id>:<client key>`), so one
+  program can neither find nor be handed another's run by sending the same text.
+- `conversation_id` on the run call waits for 6G.
 
 - Key format `apk_<prefix>_<secret>`: the prefix (public, indexed) finds the key, the secret (at
   least 32 random bytes) is stored only as a hash. Shown **once**. Constant-time comparison.

@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.context import OrgContext
+from app.api.context import OrgContext, Principal, actor_user_id
 from app.core.errors import ApiError
 from app.db.tenancy import use_tenant
 from app.models.enums import ApprovalStatus, RunStatus
@@ -89,7 +89,7 @@ def summary_of(approval_row: ApprovalRow) -> ApprovalSummary:
     )
 
 
-async def sweep(session: AsyncSession, ctx: OrgContext) -> None:
+async def sweep(session: AsyncSession, ctx: Principal) -> None:
     """Expire approvals past their time and cancel ones whose run already ended.
 
     Runs on reads and before a decision, in its own short transaction, so a plain GET never leaves
@@ -97,7 +97,7 @@ async def sweep(session: AsyncSession, ctx: OrgContext) -> None:
     """
     maintenance_sessions = async_sessionmaker(bind=session.bind, expire_on_commit=False)
     async with maintenance_sessions() as work:
-        await use_tenant(work, user_id=ctx.user.id, org_id=ctx.org_id)
+        await use_tenant(work, user_id=actor_user_id(ctx), org_id=ctx.org_id)
         changed = False
         for approval_id, run_id in await approval_repo.expire_due(work, ctx.org_id):
             changed = True

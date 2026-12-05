@@ -13,6 +13,7 @@ import {
   canViewApprovals,
   canViewIntegrations,
   canViewUsage,
+  canManageApiKeys,
   canManageDeployments,
   canManageLimits,
   canStopRuns,
@@ -113,6 +114,11 @@ describe("usage and limits permissions (mirror of the API)", () => {
   it("only owners and admins change the limits", () => {
     for (const role of ["owner", "admin"] as const) expect(canManageLimits(role)).toBe(true);
     for (const role of ["developer", "member"] as const) expect(canManageLimits(role)).toBe(false);
+  });
+
+  it("only owners and admins handle API keys", () => {
+    for (const role of ["owner", "admin"] as const) expect(canManageApiKeys(role)).toBe(true);
+    for (const role of ["developer", "member"] as const) expect(canManageApiKeys(role)).toBe(false);
   });
 
   it("owners, admins and developers manage deployments; members only look", () => {

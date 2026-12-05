@@ -3,7 +3,7 @@
 A **deployment** publishes one version of an agent under a stable name. It always runs the version
 in its newest release, so editing the agent, even saving a new current version, changes nothing for
 a deployment until someone publishes that version to it. This is what will make it safe to point
-unattended triggers (API calls, schedules, webhooks; Phase 6B to 6D) at an agent.
+unattended triggers (API calls from 6B, schedules, webhooks; 6C and 6D) at an agent.
 
 ## Model
 
@@ -59,6 +59,6 @@ when the deployment moves on.
 
 ## Not in 6A
 
-Nothing outside a signed-in person can call a deployment yet: API keys come in 6B, schedules in 6C,
-webhooks in 6D. There is no screen for renaming (the API supports it) and no per-organization limit
+Programs can call a deployment with an API key since 6B (see `docs/api-keys.md`); schedules come in
+6C and webhooks in 6D. There is no screen for renaming (the API supports it) and no per-organization limit
 setting for the number of deployments.

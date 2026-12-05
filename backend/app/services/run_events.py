@@ -14,7 +14,7 @@ from collections.abc import AsyncIterator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.context import OrgContext
+from app.api.context import Principal
 from app.core.errors import ApiError
 from app.db.tenancy import use_tenant
 from app.models.enums import RunStatus
@@ -27,13 +27,13 @@ TERMINAL_STATUSES = (RunStatus.SUCCEEDED, RunStatus.FAILED, RunStatus.CANCELLED)
 STREAM_BATCH = 100
 
 
-async def require_run(session: AsyncSession, ctx: OrgContext, run_id: uuid.UUID) -> None:
+async def require_run(session: AsyncSession, ctx: Principal, run_id: uuid.UUID) -> None:
     if await run_repo.get(session, ctx.org_id, run_id) is None:
         raise ApiError(404, "run_not_found", "Run not found.")
 
 
 async def list_events(
-    session: AsyncSession, ctx: OrgContext, run_id: uuid.UUID, after: int, limit: int
+    session: AsyncSession, ctx: Principal, run_id: uuid.UUID, after: int, limit: int
 ) -> list[RunEventRead]:
     await require_run(session, ctx, run_id)
     events = await run_events.list_after(session, run_id, after, limit)

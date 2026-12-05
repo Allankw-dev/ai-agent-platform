@@ -41,15 +41,21 @@ def acting_as(
     user: uuid.UUID | None = None,
     org: uuid.UUID | None = None,
     invite_hash: str | None = None,
+    api_key_hash: str | None = None,
 ) -> Iterator[Connection]:
     """A runtime-role transaction with the tenant context set, like one API request."""
     with world.runtime.begin() as conn:
         conn.execute(
             text(
                 "SELECT set_config('app.user_id', :u, true), set_config('app.org_id', :o, true), "
-                "set_config('app.invite_hash', :h, true)"
+                "set_config('app.invite_hash', :h, true), set_config('app.api_key_hash', :k, true)"
             ),
-            {"u": str(user) if user else "", "o": str(org) if org else "", "h": invite_hash or ""},
+            {
+                "u": str(user) if user else "",
+                "o": str(org) if org else "",
+                "h": invite_hash or "",
+                "k": api_key_hash or "",
+            },
         )
         yield conn
 
@@ -167,6 +173,8 @@ def test_cannot_update_or_delete_another_organizations_rows(world: World) -> Non
                 "run_events",
                 "deployments",  # retired, never deleted
                 "deployment_releases",  # append-only history
+                "api_keys",  # revoked, never deleted
+                "api_key_deployments",  # fixed once the key exists
             ):
                 continue  # the application role cannot delete these, covered separately
             deleted = conn.execute(
@@ -198,6 +206,33 @@ def test_deployment_history_cannot_be_rewritten_or_deleted_by_the_application(
 ) -> None:
     with pytest.raises(ProgrammingError), acting_as(world, org=world.a.org) as conn:
         conn.execute(text(statement))
+
+
+def test_an_api_key_hash_reveals_exactly_one_key_and_nothing_else(world: World) -> None:
+    """Holding a key lets you find that key's row, from outside any organization (Phase 6B)."""
+    with acting_as(world, api_key_hash=world.a.api_key_hash) as conn:
+        assert _scalar(conn, "SELECT count(*) FROM api_keys") == 1
+        assert _scalar(conn, "SELECT count(*) FROM api_keys WHERE org_id = :o", o=world.a.org) == 1
+        # The hash opens that one row and nothing around it.
+        for table in ("api_key_deployments", "deployments", "agent_runs", "agents", "audit_logs"):
+            assert _scalar(conn, f"SELECT count(*) FROM {table}") == 0, table
+
+    for nothing in (
+        {"api_key_hash": "0" * 64},  # a hash that matches no key
+        {"api_key_hash": world.a.invite_hash},  # an invitation's hash is not a key's
+        {},  # no context at all
+        {"user": world.a.user},  # a signed-in user without an organization
+    ):
+        with acting_as(world, **nothing) as conn:
+            assert _scalar(conn, "SELECT count(*) FROM api_keys") == 0, nothing
+
+
+def test_an_api_key_cannot_be_deleted(world: World) -> None:
+    """Keys are revoked, never deleted, so the history stays (Phase 6B)."""
+    with pytest.raises(ProgrammingError), acting_as(world, org=world.a.org) as conn:
+        conn.execute(text("DELETE FROM api_keys"))
+    with world.owner.connect() as conn:
+        assert _scalar(conn, "SELECT count(*) FROM api_keys") == 2
 
 
 def test_release_history_and_deployments_cannot_be_rewritten_or_deleted(world: World) -> None:

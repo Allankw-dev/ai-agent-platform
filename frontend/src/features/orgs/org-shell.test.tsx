@@ -134,6 +134,22 @@ describe("OrgShell", () => {
     expect(await screen.findByRole("link", { name: "Integrations" })).toBeInTheDocument();
   });
 
+  it.each(["owner", "admin"] as const)("shows the API keys tab to an %s", async (role) => {
+    nav.pathname = "/orgs/org-1/api-keys";
+    routeApi({ "GET /organizations/org-1": { ...ORG, role } });
+    renderWithQuery(<OrgShell>x</OrgShell>);
+    const tab = await screen.findByRole("link", { name: "API keys" });
+    expect(tab).toHaveAttribute("href", "/orgs/org-1/api-keys");
+    expect(tab).toHaveAttribute("aria-current", "page");
+  });
+
+  it.each(["developer", "member"] as const)("hides the API keys tab from a %s", async (role) => {
+    routeApi({ "GET /organizations/org-1": { ...ORG, role } });
+    renderWithQuery(<OrgShell>x</OrgShell>);
+    await screen.findByRole("link", { name: "Overview" });
+    expect(screen.queryByRole("link", { name: "API keys" })).not.toBeInTheDocument();
+  });
+
   it("has a Usage tab for roles that may see usage, highlighted on its page", async () => {
     nav.pathname = "/orgs/org-1/usage";
     routeApi({ "GET /organizations/org-1": ORG });

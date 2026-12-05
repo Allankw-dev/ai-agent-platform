@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import dataclass
 
-from app.models.enums import OrgRole
+from app.models.enums import ApiKeyScope, OrgRole
 from app.models.identity import User
 
 
@@ -12,3 +12,31 @@ class OrgContext:
     user: User
     org_id: uuid.UUID
     role: OrgRole
+
+
+@dataclass(frozen=True)
+class ApiKeyContext:
+    """A program acting within one organization through an API key (Phase 6B).
+
+    Not a person: there is no user and no role, only what the key was given: scopes, and either
+    every deployment or a fixed set of them.
+    """
+
+    org_id: uuid.UUID
+    key_id: uuid.UUID
+    scopes: frozenset[ApiKeyScope]
+    # None means every deployment of the organization.
+    deployment_ids: frozenset[uuid.UUID] | None
+    rate_limit_per_minute: int
+
+    def may_call(self, deployment_id: uuid.UUID) -> bool:
+        return self.deployment_ids is None or deployment_id in self.deployment_ids
+
+
+# Whoever is acting: a signed-in person, or an API key.
+Principal = OrgContext | ApiKeyContext
+
+
+def actor_user_id(ctx: Principal) -> uuid.UUID | None:
+    """The person behind the action, or None when an API key did it."""
+    return ctx.user.id if isinstance(ctx, OrgContext) else None

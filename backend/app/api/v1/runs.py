@@ -3,11 +3,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.api.context import OrgContext
 from app.api.deps import RunDispatcher, SessionDep, require
-from app.core.config import get_settings
+from app.api.streaming import sse_response
 from app.core.permissions import Permission
 from app.models.enums import RunStatus
 from app.repositories import runs as run_repo
@@ -111,22 +110,4 @@ async def stream_run_events(
     `Authorization` header as for any other call (use `fetch`, not `EventSource`).
     """
     await event_service.require_run(session, ctx, run_id)
-    settings = get_settings()
-    maker = async_sessionmaker(bind=session.bind, expire_on_commit=False)
-    # Give the connection back now: the stream polls with short transactions of its own and must
-    # not hold one from the request's session for as long as it stays open.
-    await session.rollback()
-    frames = event_service.stream_events(
-        maker,
-        org_id=ctx.org_id,
-        run_id=run_id,
-        after=max(after, event_service.parse_last_event_id(last_event_id)),
-        poll_seconds=settings.run_stream_poll_seconds,
-        heartbeat_seconds=settings.run_stream_heartbeat_seconds,
-        max_seconds=settings.run_stream_max_seconds,
-    )
-    return StreamingResponse(
-        frames,
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+    return await sse_response(session, ctx.org_id, run_id, after, last_event_id)

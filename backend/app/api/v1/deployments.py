@@ -130,7 +130,7 @@ async def create_run(
     Send an `Idempotency-Key` header to make retries safe: the same key returns the original run
     (200) instead of starting another.
     """
-    target = await deployment_service.resolve_run_target(session, ctx, deployment_id)
+    target = await deployment_service.resolve_run_target(session, ctx.org_id, deployment_id)
     run, created = await run_service.create_run(
         session, ctx, target.agent_id, body, idempotency_key, dispatch, deployment=target
     )

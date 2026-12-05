@@ -23,6 +23,7 @@ class Permission(enum.StrEnum):
     MEMBERS_MANAGE = "members:manage"  # invite, change roles, remove, list invitations
     AGENTS_VIEW = "agents:view"
     AGENTS_MANAGE = "agents:manage"  # create, edit, version, roll back, duplicate, enable, delete
+    API_KEYS_MANAGE = "api_keys:manage"  # see, create, rotate and revoke API keys
     DEPLOYMENTS_VIEW = "deployments:view"  # see deployments and their release history
     DEPLOYMENTS_MANAGE = "deployments:manage"  # publish, roll back, pause, resume, retire, rename
     RUNS_VIEW = "runs:view"
@@ -46,6 +47,8 @@ GRANTS: dict[Permission, frozenset[OrgRole]] = {
     Permission.MEMBERS_MANAGE: frozenset({OrgRole.OWNER, OrgRole.ADMIN}),
     Permission.AGENTS_VIEW: _ALL,
     Permission.AGENTS_MANAGE: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
+    # Keys are secrets that act for the organization, so only owners and admins handle them.
+    Permission.API_KEYS_MANAGE: frozenset({OrgRole.OWNER, OrgRole.ADMIN}),
     Permission.DEPLOYMENTS_VIEW: _ALL,
     Permission.DEPLOYMENTS_MANAGE: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
     Permission.RUNS_VIEW: _ALL,
