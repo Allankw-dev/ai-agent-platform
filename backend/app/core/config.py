@@ -95,6 +95,10 @@ class Settings(BaseSettings):
     # Live run streaming (Phase 5A): how often the stream looks for new events, how often it
     # sends a keep-alive when nothing happened, and how long one connection lives before the
     # client reconnects from the last sequence number it saw.
+    # API keys (Phase 6B): requests per minute allowed per key unless the key sets its own, and the
+    # most a key may ask for. Counted in Redis, shared by every API process.
+    api_key_default_rate_limit_per_minute: int = Field(default=60, ge=1)
+    api_key_max_rate_limit_per_minute: int = Field(default=1200, ge=1)
     run_stream_poll_seconds: float = Field(default=1.0, gt=0, le=10)
     run_stream_heartbeat_seconds: float = Field(default=15.0, gt=0)
     run_stream_max_seconds: float = Field(default=300.0, gt=0)

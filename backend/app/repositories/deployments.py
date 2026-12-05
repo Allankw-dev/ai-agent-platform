@@ -22,6 +22,12 @@ async def get(
     return await session.scalar(statement)
 
 
+async def get_by_slug(session: AsyncSession, org_id: uuid.UUID, slug: str) -> Deployment | None:
+    return await session.scalar(
+        select(Deployment).where(Deployment.org_id == org_id, Deployment.slug == slug)
+    )
+
+
 async def count(session: AsyncSession, org_id: uuid.UUID) -> int:
     total = await session.scalar(
         select(func.count()).select_from(Deployment).where(Deployment.org_id == org_id)

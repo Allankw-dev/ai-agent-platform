@@ -11,6 +11,9 @@ import type {
   AgentListItem,
   AgentRead,
   AgentStatus,
+  ApiKey,
+  ApiKeyCreated,
+  ApiKeyInput,
   Approval,
   Deployment,
   DeploymentInput,
@@ -59,6 +62,8 @@ export const keys = {
   run: (orgId: string, runId: string) => ["run", orgId, runId] as const,
   integrations: (orgId: string) => ["integrations", orgId] as const,
   integrationList: (orgId: string, limit: number) => ["integrations", orgId, limit] as const,
+  apiKeys: (orgId: string) => ["api-keys", orgId] as const,
+  apiKeyList: (orgId: string, limit: number) => ["api-keys", orgId, "list", limit] as const,
   deployments: (orgId: string) => ["deployments", orgId] as const,
   deploymentList: (orgId: string, filters: unknown) =>
     ["deployments", orgId, "list", filters] as const,
@@ -831,5 +836,46 @@ export function useRunDeployment(orgId: string, deploymentId: string) {
         headers: { "Idempotency-Key": input.idempotencyKey },
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.runs(orgId) }),
+  });
+}
+
+// ---------- API keys ----------
+
+export function useApiKeys(orgId: string, limit: number, enabledFor = true) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.apiKeyList(orgId, limit),
+    queryFn: () => apiFetch<Page<ApiKey>>(`/organizations/${orgId}/api-keys`, { query: { limit } }),
+    enabled: enabled && enabledFor,
+  });
+}
+
+/** Creating returns the key itself once. It is not kept in the query cache. */
+export function useCreateApiKey(orgId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ApiKeyInput) =>
+      apiFetch<ApiKeyCreated>(`/organizations/${orgId}/api-keys`, { method: "POST", body: input }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.apiKeys(orgId) }),
+  });
+}
+
+export function useRotateApiKey(orgId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (keyId: string) =>
+      apiFetch<ApiKeyCreated>(`/organizations/${orgId}/api-keys/${keyId}/rotate`, {
+        method: "POST",
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.apiKeys(orgId) }),
+  });
+}
+
+export function useRevokeApiKey(orgId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (keyId: string) =>
+      apiFetch<ApiKey>(`/organizations/${orgId}/api-keys/${keyId}/revoke`, { method: "POST" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.apiKeys(orgId) }),
   });
 }

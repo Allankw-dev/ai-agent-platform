@@ -50,6 +50,11 @@ class RunTrigger(enum.StrEnum):
     API = "api"
 
 
+class ApiKeyScope(enum.StrEnum):
+    RUNS_CREATE = "runs:create"
+    RUNS_READ = "runs:read"
+
+
 class DeploymentStatus(enum.StrEnum):
     ACTIVE = "active"
     PAUSED = "paused"  # refuses new runs from every trigger until resumed

@@ -16,6 +16,7 @@ import {
   ROLE_LABELS,
   canViewApprovals,
   canViewIntegrations,
+  canManageApiKeys,
   canViewUsage,
 } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -65,6 +66,9 @@ export function OrgShell({ children }: { children: React.ReactNode }) {
       : []),
     ...(canViewUsage(org.role)
       ? [{ href: `/orgs/${org.id}/usage`, label: "Usage", exact: false }]
+      : []),
+    ...(canManageApiKeys(org.role)
+      ? [{ href: `/orgs/${org.id}/api-keys`, label: "API keys", exact: false }]
       : []),
     ...(canViewIntegrations(org.role)
       ? [{ href: `/orgs/${org.id}/integrations`, label: "Integrations", exact: false }]

@@ -20,6 +20,8 @@ TENANT_TABLES = (
     "org_limits",
     "deployments",
     "deployment_releases",
+    "api_keys",
+    "api_key_deployments",
     "approvals",
     "conversations",
     "messages",
@@ -35,6 +37,7 @@ class OrgData:
     user: uuid.UUID
     agent: uuid.UUID
     invite_hash: str
+    api_key_hash: str
 
 
 def _one(conn: Connection, sql: str, **params: object) -> uuid.UUID:
@@ -163,4 +166,21 @@ def seed_org(conn: Connection, slug: str, tool: uuid.UUID) -> OrgData:
         ),
         {"o": org, "e": f"invitee-{slug}@example.com", "h": invite_hash},
     )
-    return OrgData(org=org, user=user, agent=agent, invite_hash=invite_hash)
+    api_key_hash = hashlib.sha256(f"key-{slug}".encode()).hexdigest()
+    api_key = _one(
+        conn,
+        "INSERT INTO api_keys (org_id, name, prefix, key_hash, scopes, all_deployments) "
+        "VALUES (:o, 'CI', 'apk_00000000', :h, ARRAY['runs:create'], false) RETURNING id",
+        o=org,
+        h=api_key_hash,
+    )
+    conn.execute(
+        text(
+            "INSERT INTO api_key_deployments (org_id, api_key_id, deployment_id) "
+            "VALUES (:o, :k, :d)"
+        ),
+        {"o": org, "k": api_key, "d": deployment},
+    )
+    return OrgData(
+        org=org, user=user, agent=agent, invite_hash=invite_hash, api_key_hash=api_key_hash
+    )

@@ -22,6 +22,8 @@ erDiagram
     deployments ||--o{ deployment_releases : "released as"
     agent_versions ||--o{ deployment_releases : "pinned by"
     deployments ||--o{ agent_runs : "started through"
+    api_keys ||--o{ api_key_deployments : "may call"
+    deployments ||--o{ api_key_deployments : "callable by"
     agents ||--o{ agent_runs : "executes"
     agent_versions ||--o{ agent_runs : "run with"
     agent_runs ||--o{ run_steps : "logs"

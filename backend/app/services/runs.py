@@ -8,7 +8,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.context import OrgContext
+from app.api.context import ApiKeyContext, OrgContext, Principal, actor_user_id
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.db.tenancy import use_tenant
@@ -102,7 +102,7 @@ def step_read(step: RunStep) -> RunStepRead:
     )
 
 
-async def reap_orphaned_runs(session: AsyncSession, ctx: OrgContext) -> None:
+async def reap_orphaned_runs(session: AsyncSession, ctx: Principal) -> None:
     """Keep runs honest on reads, without committing the request's transaction.
 
     Closes runs whose worker is gone, and expires approvals nobody decided in time (which stops
@@ -112,9 +112,29 @@ async def reap_orphaned_runs(session: AsyncSession, ctx: OrgContext) -> None:
     cutoff = run_repo.orphan_cutoff(get_settings().agent_timeout_ceiling_seconds)
     maintenance_sessions = async_sessionmaker(bind=session.bind, expire_on_commit=False)
     async with maintenance_sessions() as maintenance_session:
-        await use_tenant(maintenance_session, user_id=ctx.user.id, org_id=ctx.org_id)
+        await use_tenant(maintenance_session, user_id=actor_user_id(ctx), org_id=ctx.org_id)
         if await run_repo.fail_orphaned(maintenance_session, ctx.org_id, started_before=cutoff):
             await maintenance_session.commit()
+
+
+async def get_run_of_deployment(
+    session: AsyncSession, ctx: ApiKeyContext, deployment_id: uuid.UUID, run_id: uuid.UUID
+) -> RunRead:
+    """A run as an API caller sees it. It must have been started through that deployment."""
+    await reap_orphaned_runs(session, ctx)
+    run = await run_repo.get(session, ctx.org_id, run_id)
+    if run is None or run.deployment_id != deployment_id:
+        raise ApiError(404, "run_not_found", "Run not found.")
+    number, agent_name = await run_repo.labels(session, run)
+    return run_read(run, number, agent_name)
+
+
+async def require_run_of_deployment(
+    session: AsyncSession, ctx: ApiKeyContext, deployment_id: uuid.UUID, run_id: uuid.UUID
+) -> None:
+    run = await run_repo.get(session, ctx.org_id, run_id)
+    if run is None or run.deployment_id != deployment_id:
+        raise ApiError(404, "run_not_found", "Run not found.")
 
 
 async def get_run_detail(session: AsyncSession, ctx: OrgContext, run_id: uuid.UUID) -> RunDetail:
@@ -139,13 +159,15 @@ async def get_run_detail(session: AsyncSession, ctx: OrgContext, run_id: uuid.UU
 
 async def create_run(
     session: AsyncSession,
-    ctx: OrgContext,
+    ctx: Principal,
     agent_id: uuid.UUID,
     body: RunCreate,
     idempotency_key: str | None,
     dispatch: Dispatcher,
     *,
     deployment: DeploymentTarget | None = None,
+    trigger: RunTrigger | None = None,
+    trigger_ref: uuid.UUID | None = None,
 ) -> tuple[RunRead, bool]:
     """Queue a run of the agent's current version, or of the version a deployment pins.
 
@@ -187,12 +209,13 @@ async def create_run(
         agent_version_id=version_id,
         deployment_id=deployment_id,
         status=RunStatus.QUEUED,
-        trigger=RunTrigger(body.trigger),
+        trigger=trigger or RunTrigger(body.trigger),
+        trigger_ref=trigger_ref,
         reserved_tokens=reservation.tokens,
         reserved_cost_usd=reservation.cost_usd,
         input={"message": body.message},
         idempotency_key=idempotency_key or None,
-        created_by_id=ctx.user.id,
+        created_by_id=actor_user_id(ctx),
     )
     try:
         async with session.begin_nested():
@@ -213,13 +236,14 @@ async def create_run(
     await audit.record(
         session,
         org_id=ctx.org_id,
-        actor_id=ctx.user.id,
+        actor_id=actor_user_id(ctx),
         action="run.created",
         resource_type="run",
         resource_id=run.id,
         details={
             "agent_id": str(agent.id),
-            "trigger": body.trigger,
+            "trigger": (trigger or RunTrigger(body.trigger)).value,
+            **({"api_key_id": str(ctx.key_id)} if isinstance(ctx, ApiKeyContext) else {}),
             **({"deployment_id": str(deployment_id)} if deployment_id else {}),
         },
     )

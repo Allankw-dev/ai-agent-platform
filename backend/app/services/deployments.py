@@ -11,7 +11,7 @@ import uuid
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.context import OrgContext
+from app.api.context import ApiKeyContext, OrgContext
 from app.core.errors import ApiError
 from app.models.agents import Agent
 from app.models.deployments import Deployment
@@ -363,11 +363,23 @@ async def retire_for_deleted_agent(
         )
 
 
+async def resolve_for_key(session: AsyncSession, key: ApiKeyContext, slug: str) -> Deployment:
+    """The deployment an API key is calling by its slug.
+
+    A deployment that does not exist and one the key is not allowed to call look the same (404),
+    so a restricted key cannot find out which other deployments exist.
+    """
+    deployment = await deployment_repo.get_by_slug(session, key.org_id, slug)
+    if deployment is None or not key.may_call(deployment.id):
+        raise _not_found()
+    return deployment
+
+
 async def resolve_run_target(
-    session: AsyncSession, ctx: OrgContext, deployment_id: uuid.UUID
+    session: AsyncSession, org_id: uuid.UUID, deployment_id: uuid.UUID
 ) -> DeploymentTarget:
     """What a run through this deployment will run, or why it cannot be started."""
-    deployment = await deployment_repo.get(session, ctx.org_id, deployment_id)
+    deployment = await deployment_repo.get(session, org_id, deployment_id)
     if deployment is None:
         raise _not_found()
     if deployment.status is DeploymentStatus.PAUSED:
@@ -375,7 +387,7 @@ async def resolve_run_target(
             409, "deployment_paused", "This deployment is paused. Resume it to start runs."
         )
     _refuse_if_retired(deployment)
-    release = await deployment_repo.current_release(session, ctx.org_id, deployment.id)
+    release = await deployment_repo.current_release(session, org_id, deployment.id)
     if release is None:  # pragma: no cover - a deployment is created with its first release
         raise ApiError(409, "deployment_not_published", "This deployment has no release.")
     return DeploymentTarget(

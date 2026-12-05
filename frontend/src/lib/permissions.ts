@@ -53,6 +53,9 @@ export const canViewUsage = (role: OrgRole) =>
 /** Change or reset the organization's run limits. */
 export const canManageLimits = (role: OrgRole) => role === "owner" || role === "admin";
 
+/** See, create, rotate and revoke API keys. Keys act for the whole organization. */
+export const canManageApiKeys = (role: OrgRole) => role === "owner" || role === "admin";
+
 /** Publish, roll back, pause, resume and retire deployments. Everyone can see them. */
 export const canManageDeployments = (role: OrgRole) =>
   role === "owner" || role === "admin" || role === "developer";
