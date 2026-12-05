@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiKeysPage } from "@/features/api-keys/api-keys-page";
 import type { ApiKey, OrgRole } from "@/lib/api/types";
+import { formatDateTime } from "@/lib/format";
 import { inOrg, pageOf } from "@/test/agents";
 import { apiKey, createdKey, SECRET } from "@/test/api-keys";
 import { apiError, apiFetch, callsTo, routeApi } from "@/test/api-mock";
@@ -22,6 +23,9 @@ vi.mock("@/lib/api-client", async (importOriginal) =>
 );
 
 const KEYS = "/organizations/org-1/api-keys";
+// Close to midnight UTC on purpose: the day shown depends on the viewer's time zone.
+const LAST_USED = "2026-11-25T23:30:00Z";
+const EXPIRES = "2027-01-31T23:59:59Z";
 const DEPLOYMENTS = "GET /organizations/org-1/deployments";
 
 /** Plays the server: changes show up when the list is fetched again. */
@@ -72,8 +76,8 @@ describe("the list", () => {
   it("shows each key without its secret, with what it can do and when it was used", async () => {
     serve([
       apiKey({
-        last_used_at: "2026-11-25T09:00:00Z",
-        expires_at: "2027-01-31T23:59:59Z",
+        last_used_at: LAST_USED,
+        expires_at: EXPIRES,
         rate_limit_per_minute: 30,
         deployment_ids: ["dep-1", "dep-2"],
         scopes: ["runs:create"],
@@ -87,8 +91,13 @@ describe("the list", () => {
     expect(within(first).getByText(/apk_ab12cd34…/)).toBeInTheDocument();
     expect(within(first).getByText(/runs:create/)).toBeInTheDocument();
     expect(within(first).getByText(/2 deployments/)).toBeInTheDocument();
-    expect(within(first).getByText(/Last used Nov 25, 2026/)).toBeInTheDocument();
-    expect(within(first).getByText(/Expires Jan 31, 2027/)).toBeInTheDocument();
+    // Dates are shown in the viewer's time zone, so expect what the app itself would print.
+    expect(
+      within(first).getByText((text) => text.includes(`Last used ${formatDateTime(LAST_USED)}`)),
+    ).toBeInTheDocument();
+    expect(
+      within(first).getByText((text) => text.includes(`Expires ${formatDateTime(EXPIRES)}`)),
+    ).toBeInTheDocument();
     expect(within(first).getByText(/30 requests\/min/)).toBeInTheDocument();
     expect(within(first).getByRole("button", { name: "Rotate" })).toBeInTheDocument();
 
@@ -204,7 +213,8 @@ describe("creating a key", () => {
       deployment_ids: ["dep-2"],
       rate_limit_per_minute: 25,
     });
-    expect(String(body.expires_at)).toMatch(/^2099-12-3[01]T/);
+    // "End of that day" is the viewer's local 23:59:59, whatever the time zone.
+    expect(body.expires_at).toBe(new Date("2099-12-31T23:59:59").toISOString());
   });
 
   it("shows why creating failed and keeps the form", async () => {

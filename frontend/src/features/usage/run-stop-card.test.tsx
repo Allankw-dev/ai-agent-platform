@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RunStopCard } from "@/features/usage/run-stop-card";
 import type { RunControl, RunStop } from "@/lib/api/types";
+import { formatDateTime } from "@/lib/format";
 import { apiError, apiFetch, callsTo, routeApi } from "@/test/api-mock";
 import { resetAuth } from "@/test/auth-mock";
 import { renderWithQuery } from "@/test/render";
@@ -129,8 +130,13 @@ describe("resuming", () => {
     renderWithQuery(<RunStopCard orgId="org-1" />);
 
     expect(await screen.findByRole("heading", { name: "Runs are stopped" })).toBeInTheDocument();
+    // The date is shown in the viewer's time zone, so expect what the app itself would print.
     expect(
-      screen.getByText(/Wanjiru stopped every run in this organization on Dec 2, 2026/),
+      screen.getByText(
+        (text) =>
+          text.includes("Wanjiru stopped every run in this organization on") &&
+          text.includes(formatDateTime(stopped.stopped_at!)),
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText(/Runs that were cancelled stay cancelled/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Stop all runs" })).not.toBeInTheDocument();
