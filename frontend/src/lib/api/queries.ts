@@ -31,6 +31,11 @@ import type {
   Organization,
   Page,
   Release,
+  Schedule,
+  ScheduleChanges,
+  ScheduleFire,
+  ScheduleInput,
+  SchedulePreview,
   RunControl,
   RunDetail,
   RunRead,
@@ -62,6 +67,13 @@ export const keys = {
   run: (orgId: string, runId: string) => ["run", orgId, runId] as const,
   integrations: (orgId: string) => ["integrations", orgId] as const,
   integrationList: (orgId: string, limit: number) => ["integrations", orgId, limit] as const,
+  schedules: (orgId: string) => ["schedules", orgId] as const,
+  scheduleList: (orgId: string, filters: unknown) => ["schedules", orgId, "list", filters] as const,
+  schedule: (orgId: string, id: string) => ["schedules", orgId, "one", id] as const,
+  scheduleFires: (orgId: string, id: string, limit: number) =>
+    ["schedules", orgId, "fires", id, limit] as const,
+  schedulePreview: (orgId: string, cron: string, timezone: string) =>
+    ["schedules", orgId, "preview", cron, timezone] as const,
   apiKeys: (orgId: string) => ["api-keys", orgId] as const,
   apiKeyList: (orgId: string, limit: number) => ["api-keys", orgId, "list", limit] as const,
   deployments: (orgId: string) => ["deployments", orgId] as const,
@@ -877,5 +889,102 @@ export function useRevokeApiKey(orgId: string) {
     mutationFn: (keyId: string) =>
       apiFetch<ApiKey>(`/organizations/${orgId}/api-keys/${keyId}/revoke`, { method: "POST" }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.apiKeys(orgId) }),
+  });
+}
+
+// ---------- schedules ----------
+
+export function useSchedules(orgId: string, filters: { limit: number }) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.scheduleList(orgId, filters),
+    queryFn: () =>
+      apiFetch<Page<Schedule>>(`/organizations/${orgId}/schedules`, {
+        query: { limit: filters.limit },
+      }),
+    enabled,
+  });
+}
+
+export function useSchedule(orgId: string, scheduleId: string) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.schedule(orgId, scheduleId),
+    queryFn: () => apiFetch<Schedule>(`/organizations/${orgId}/schedules/${scheduleId}`),
+    enabled,
+  });
+}
+
+export function useScheduleFires(orgId: string, scheduleId: string, limit: number) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.scheduleFires(orgId, scheduleId, limit),
+    queryFn: () =>
+      apiFetch<Page<ScheduleFire>>(`/organizations/${orgId}/schedules/${scheduleId}/fires`, {
+        query: { limit },
+      }),
+    enabled,
+  });
+}
+
+/** The next moments of an expression, before anything is saved. A bad expression is a 422. */
+export function useSchedulePreview(orgId: string, cron: string, timezone: string, ready: boolean) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.schedulePreview(orgId, cron, timezone),
+    queryFn: () =>
+      apiFetch<SchedulePreview>(`/organizations/${orgId}/schedules/preview`, {
+        query: { cron, timezone, count: 5 },
+      }),
+    enabled: enabled && ready,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+function useRefreshSchedules(orgId: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.schedules(orgId) });
+}
+
+export function useCreateSchedule(orgId: string) {
+  const refresh = useRefreshSchedules(orgId);
+  return useMutation({
+    mutationFn: (input: ScheduleInput) =>
+      apiFetch<Schedule>(`/organizations/${orgId}/schedules`, { method: "POST", body: input }),
+    onSuccess: refresh,
+  });
+}
+
+export function useUpdateSchedule(orgId: string, scheduleId: string) {
+  const refresh = useRefreshSchedules(orgId);
+  return useMutation({
+    mutationFn: (changes: ScheduleChanges) =>
+      apiFetch<Schedule>(`/organizations/${orgId}/schedules/${scheduleId}`, {
+        method: "PATCH",
+        body: changes,
+      }),
+    onSuccess: refresh,
+  });
+}
+
+export function useSetScheduleEnabled(orgId: string, scheduleId: string) {
+  const refresh = useRefreshSchedules(orgId);
+  return useMutation({
+    mutationFn: (enable: boolean) =>
+      apiFetch<Schedule>(
+        `/organizations/${orgId}/schedules/${scheduleId}/${enable ? "enable" : "disable"}`,
+        { method: "POST" },
+      ),
+    onSuccess: refresh,
+  });
+}
+
+export function useDeleteSchedule(orgId: string, scheduleId: string) {
+  const refresh = useRefreshSchedules(orgId);
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<void>(`/organizations/${orgId}/schedules/${scheduleId}`, { method: "DELETE" }),
+    onSuccess: refresh,
   });
 }

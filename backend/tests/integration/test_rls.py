@@ -175,6 +175,7 @@ def test_cannot_update_or_delete_another_organizations_rows(world: World) -> Non
                 "deployment_releases",  # append-only history
                 "api_keys",  # revoked, never deleted
                 "api_key_deployments",  # fixed once the key exists
+                "schedule_fires",  # append-only history
             ):
                 continue  # the application role cannot delete these, covered separately
             deleted = conn.execute(
@@ -225,6 +226,68 @@ def test_an_api_key_hash_reveals_exactly_one_key_and_nothing_else(world: World) 
     ):
         with acting_as(world, **nothing) as conn:
             assert _scalar(conn, "SELECT count(*) FROM api_keys") == 0, nothing
+
+
+def test_the_due_index_holds_only_ids_and_times_and_cannot_be_written_by_the_app(
+    world: World,
+) -> None:
+    """`schedule_due` has no row level security so the scheduler can find work in every
+    organization; it must therefore reveal nothing but identifiers and times (Phase 6C)."""
+    with world.owner.connect() as conn:
+        columns = {
+            row[0]
+            for row in conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_name = 'schedule_due'"
+                )
+            )
+        }
+    assert columns == {"schedule_id", "org_id", "next_fire_at"}
+
+    # Readable with no organization at all, and it lists every organization's due schedules...
+    with acting_as(world) as conn:
+        assert _scalar(conn, "SELECT count(*) FROM schedule_due") == 2
+        assert _scalar(conn, "SELECT count(*) FROM schedules") == 0  # ...but nothing about them.
+    # ...and the application role cannot change it.
+    for statement in (
+        "INSERT INTO schedule_due VALUES (gen_random_uuid(), gen_random_uuid(), now())",
+        "UPDATE schedule_due SET next_fire_at = now()",
+        "DELETE FROM schedule_due",
+    ):
+        with pytest.raises(ProgrammingError), acting_as(world, org=world.a.org) as conn:
+            conn.execute(text(statement))
+
+
+def test_the_due_index_follows_the_schedule(world: World) -> None:
+    """A trigger keeps it in step, whichever code path changes a schedule."""
+    with acting_as(world, org=world.a.org) as conn:
+        schedule = conn.execute(text("SELECT id FROM schedules")).scalar_one()
+
+        def indexed() -> int:
+            return int(
+                _scalar(
+                    conn, "SELECT count(*) FROM schedule_due WHERE schedule_id = :s", s=schedule
+                )
+            )
+
+        assert indexed() == 1
+        conn.execute(
+            text("UPDATE schedules SET enabled = false, next_fire_at = NULL WHERE id = :s"),
+            {"s": schedule},
+        )
+        assert indexed() == 0
+        conn.execute(
+            text(
+                "UPDATE schedules SET enabled = true, next_fire_at = now() + interval '2 days' "
+                "WHERE id = :s"
+            ),
+            {"s": schedule},
+        )
+        assert indexed() == 1
+        conn.execute(text("DELETE FROM schedules WHERE id = :s"), {"s": schedule})
+        assert indexed() == 0  # deleting the schedule removes it, and its history goes with it
+        assert _scalar(conn, "SELECT count(*) FROM schedule_fires") == 0
 
 
 def test_an_api_key_cannot_be_deleted(world: World) -> None:

@@ -38,6 +38,25 @@ async def _recover_stale_runs() -> dict[str, int]:
         return await recover_stale_runs(maker, dispatch=celery_dispatcher)
 
 
+@celery_app.task(name="schedules.fire_due", time_limit=120, soft_time_limit=100)
+def fire_due_schedules_task() -> dict[str, int]:
+    """Run whatever schedules have fallen due (every few seconds, see celery_app.beat_schedule).
+
+    Safe to repeat or overlap, and safe if two schedulers run at once: one run per moment is
+    guaranteed by the database, not by there being only one caller (see engine/scheduler.py).
+    """
+    return asyncio.run(_fire_due_schedules())
+
+
+async def _fire_due_schedules() -> dict[str, int]:
+    from app.db.session import standalone_sessionmaker
+    from app.engine.scheduler import fire_due_schedules
+    from app.services.runs import celery_dispatcher
+
+    async with standalone_sessionmaker() as maker:
+        return (await fire_due_schedules(maker, celery_dispatcher)).as_dict()
+
+
 @celery_app.task(name="agents.resume_run", time_limit=420, soft_time_limit=390)
 def resume_run_task(run_id: str, org_id: str) -> None:
     """Continue a run that was waiting for a person's decision.

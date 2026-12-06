@@ -22,3 +22,17 @@ def test_the_recovery_settings_have_sensible_defaults() -> None:
     assert settings.run_max_attempts == 3
     # A run must never look dead merely because one beat was late.
     assert settings.run_stale_seconds >= 3 * settings.run_heartbeat_seconds
+
+
+def test_the_scheduler_starts_due_schedules_every_few_seconds() -> None:
+    entry = celery_app.conf.beat_schedule["fire-due-schedules"]
+    assert entry["task"] == "schedules.fire_due"
+    assert entry["schedule"] == float(get_settings().schedule_tick_seconds)
+    assert "schedules.fire_due" in celery_app.tasks  # and the task really exists
+
+
+def test_the_schedule_settings_have_sensible_defaults() -> None:
+    settings = get_settings()
+    assert settings.schedule_tick_seconds == 15
+    assert settings.schedule_min_interval_seconds == 300
+    assert settings.max_schedules_per_org == 50

@@ -48,6 +48,19 @@ class RunTrigger(enum.StrEnum):
     MANUAL = "manual"
     TEST = "test"
     API = "api"
+    SCHEDULE = "schedule"
+
+
+class CatchUpPolicy(enum.StrEnum):
+    SKIP = "skip"  # moments missed during downtime are recorded and not run
+    RUN_ONCE = "run_once"  # after downtime, run once for the most recent missed moment
+
+
+class FireOutcome(enum.StrEnum):
+    STARTED = "started"  # a run was created
+    MISSED = "missed"  # the moment passed while the scheduler was not running
+    SKIPPED = "skipped"  # due, but no run could start (see the reason)
+    FAILED = "failed"  # due, and something unexpected went wrong
 
 
 class ApiKeyScope(enum.StrEnum):

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  formatDateTimeInZone,
   formatCost,
   formatDateTime,
   formatDuration,
@@ -93,5 +94,25 @@ describe("secondsSince and formatWait", () => {
     [7_300, "2 hours"],
   ])("%s seconds reads as %s", (seconds, text) => {
     expect(formatWait(seconds)).toBe(text);
+  });
+});
+
+describe("formatDateTimeInZone", () => {
+  it("shows the moment on the clock of the named zone, whatever the viewer's zone", () => {
+    expect(formatDateTimeInZone("2026-12-07T06:00:00Z", "Africa/Nairobi")).toBe(
+      "Dec 7, 2026, 9:00 AM",
+    );
+    expect(formatDateTimeInZone("2026-12-07T06:00:00Z", "America/New_York")).toBe(
+      "Dec 7, 2026, 1:00 AM",
+    );
+    // Daylight saving: the same local hour is a different UTC hour in summer.
+    expect(formatDateTimeInZone("2026-07-07T13:00:00Z", "America/New_York")).toBe(
+      "Jul 7, 2026, 9:00 AM",
+    );
+  });
+
+  it("falls back to the viewer's zone for an unknown zone, and is empty for a bad time", () => {
+    expect(formatDateTimeInZone("2026-12-07T06:00:00Z", "Mars/Olympus")).not.toBe("");
+    expect(formatDateTimeInZone("not a date", "UTC")).toBe("");
   });
 });
