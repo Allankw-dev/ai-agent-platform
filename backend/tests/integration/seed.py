@@ -22,6 +22,8 @@ TENANT_TABLES = (
     "deployment_releases",
     "api_keys",
     "api_key_deployments",
+    "schedules",
+    "schedule_fires",
     "approvals",
     "conversations",
     "messages",
@@ -180,6 +182,21 @@ def seed_org(conn: Connection, slug: str, tool: uuid.UUID) -> OrgData:
             "VALUES (:o, :k, :d)"
         ),
         {"o": org, "k": api_key, "d": deployment},
+    )
+    schedule = _one(
+        conn,
+        "INSERT INTO schedules (org_id, deployment_id, name, cron, timezone, message, enabled, "
+        "next_fire_at) VALUES (:o, :d, 'Daily', '0 9 * * *', 'UTC', 'Hello', true, "
+        "now() + interval '1 day') RETURNING id",
+        o=org,
+        d=deployment,
+    )
+    conn.execute(
+        text(
+            "INSERT INTO schedule_fires (org_id, schedule_id, scheduled_for, outcome) "
+            "VALUES (:o, :s, now(), 'missed')"
+        ),
+        {"o": org, "s": schedule},
     )
     return OrgData(
         org=org, user=user, agent=agent, invite_hash=invite_hash, api_key_hash=api_key_hash

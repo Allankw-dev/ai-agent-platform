@@ -9,6 +9,7 @@ from app.models import (
     integrations,
     invitations,
     runs,
+    schedules,
     usage,
 )
 from app.models.base import Base
@@ -23,5 +24,6 @@ __all__ = [
     "integrations",
     "invitations",
     "runs",
+    "schedules",
     "usage",
 ]

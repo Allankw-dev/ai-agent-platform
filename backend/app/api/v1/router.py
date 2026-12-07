@@ -14,6 +14,7 @@ from app.api.v1 import (
     quotas,
     run_controls,
     runs,
+    schedules,
     tools,
 )
 
@@ -26,6 +27,7 @@ api_router.include_router(agents.router)
 api_router.include_router(runs.router)
 api_router.include_router(deployments.router)
 api_router.include_router(api_keys.router)
+api_router.include_router(schedules.router)
 api_router.include_router(deployment_api.router)
 api_router.include_router(run_controls.router)
 api_router.include_router(integrations.router)

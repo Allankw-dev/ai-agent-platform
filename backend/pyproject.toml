@@ -28,6 +28,7 @@ dependencies = [
     "opentelemetry-instrumentation-sqlalchemy>=0.66b2",
     "opentelemetry-instrumentation-httpx>=0.66b2",
     "opentelemetry-instrumentation-celery>=0.66b2",
+    "cronsim==2.8",
 ]
 
 [dependency-groups]

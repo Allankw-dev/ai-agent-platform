@@ -53,6 +53,10 @@ export const canViewUsage = (role: OrgRole) =>
 /** Change or reset the organization's run limits. */
 export const canManageLimits = (role: OrgRole) => role === "owner" || role === "admin";
 
+/** Create, change, switch on and off, and delete schedules. Everyone can see them. */
+export const canManageSchedules = (role: OrgRole) =>
+  role === "owner" || role === "admin" || role === "developer";
+
 /** See, create, rotate and revoke API keys. Keys act for the whole organization. */
 export const canManageApiKeys = (role: OrgRole) => role === "owner" || role === "admin";
 

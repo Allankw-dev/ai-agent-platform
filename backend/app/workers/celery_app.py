@@ -40,6 +40,11 @@ celery_app.conf.update(
         "recover-stale-runs": {
             "task": "agents.recover_stale_runs",
             "schedule": float(settings.run_recovery_interval_seconds),
-        }
+        },
+        # Starts the runs of schedules that have fallen due.
+        "fire-due-schedules": {
+            "task": "schedules.fire_due",
+            "schedule": float(settings.schedule_tick_seconds),
+        },
     },
 )

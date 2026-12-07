@@ -8,7 +8,13 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.context import ApiKeyContext, OrgContext, Principal, actor_user_id
+from app.api.context import (
+    ApiKeyContext,
+    OrgContext,
+    Principal,
+    ScheduleContext,
+    actor_user_id,
+)
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.db.tenancy import use_tenant
@@ -244,6 +250,7 @@ async def create_run(
             "agent_id": str(agent.id),
             "trigger": (trigger or RunTrigger(body.trigger)).value,
             **({"api_key_id": str(ctx.key_id)} if isinstance(ctx, ApiKeyContext) else {}),
+            **({"schedule_id": str(ctx.schedule_id)} if isinstance(ctx, ScheduleContext) else {}),
             **({"deployment_id": str(deployment_id)} if deployment_id else {}),
         },
     )

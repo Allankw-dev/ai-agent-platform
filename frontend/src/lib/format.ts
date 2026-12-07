@@ -6,6 +6,24 @@ export function formatDateTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : DATE_TIME.format(date);
 }
 
+/**
+ * The same moment on the clock of a named time zone ("Dec 7, 2026, 9:00 AM" in Africa/Nairobi).
+ * Falls back to the viewer's own time zone if the zone is not one the browser knows.
+ */
+export function formatDateTimeInZone(iso: string, timeZone: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("en", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone,
+    }).format(date);
+  } catch {
+    return DATE_TIME.format(date);
+  }
+}
+
 /** "0.4 s", "12.3 s", "2 min 5 s". Returns "" when the run has not both started and finished. */
 export function formatDuration(startIso: string | null, endIso: string | null): string {
   if (!startIso || !endIso) return "";

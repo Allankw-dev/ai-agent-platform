@@ -99,6 +99,12 @@ class Settings(BaseSettings):
     # most a key may ask for. Counted in Redis, shared by every API process.
     api_key_default_rate_limit_per_minute: int = Field(default=60, ge=1)
     api_key_max_rate_limit_per_minute: int = Field(default=1200, ge=1)
+    # Schedules (Phase 6C): the shortest allowed time between two runs of one schedule, and how
+    # many schedules an organization may have.
+    # How often the scheduler looks for schedules that are due.
+    schedule_tick_seconds: int = Field(default=15, ge=1)
+    schedule_min_interval_seconds: int = Field(default=300, ge=60)
+    max_schedules_per_org: int = Field(default=50, ge=1)
     run_stream_poll_seconds: float = Field(default=1.0, gt=0, le=10)
     run_stream_heartbeat_seconds: float = Field(default=15.0, gt=0)
     run_stream_max_seconds: float = Field(default=300.0, gt=0)

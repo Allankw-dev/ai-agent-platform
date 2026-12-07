@@ -395,3 +395,61 @@ export type ApiKeyInput = {
   expires_at?: string;
   rate_limit_per_minute?: number;
 };
+
+export type CatchUpPolicy = "skip" | "run_once";
+export type FireOutcome = "started" | "missed" | "skipped" | "failed";
+
+export type FireSummary = { scheduled_for: string; outcome: FireOutcome; reason: string | null };
+
+/** Run a deployment on a cron schedule, in a time zone. */
+export type Schedule = {
+  id: string;
+  deployment_id: string;
+  deployment_name: string;
+  deployment_slug: string;
+  name: string;
+  cron: string;
+  timezone: string;
+  message: string;
+  catch_up: CatchUpPolicy;
+  enabled: boolean;
+  /** The next moment it runs (UTC); null while switched off. */
+  next_fire_at: string | null;
+  /** The same moment on the schedule's own clock, with its offset. */
+  next_fire_local: string | null;
+  last_fire_at: string | null;
+  missed_total: number;
+  last_fire: FireSummary | null;
+  created_at: string;
+};
+
+/** What happened at one moment of a schedule. */
+export type ScheduleFire = {
+  id: string;
+  scheduled_for: string;
+  outcome: FireOutcome;
+  reason: string | null;
+  message: string | null;
+  run_id: string | null;
+  recorded_at: string;
+};
+
+export type SchedulePreview = {
+  cron: string;
+  timezone: string;
+  moments: { utc: string; local: string }[];
+};
+
+export type ScheduleInput = {
+  deployment_id: string;
+  name: string;
+  cron: string;
+  timezone: string;
+  message: string;
+  catch_up: CatchUpPolicy;
+  enabled: boolean;
+};
+
+export type ScheduleChanges = Partial<
+  Pick<ScheduleInput, "name" | "cron" | "timezone" | "message" | "catch_up">
+>;

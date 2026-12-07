@@ -33,10 +33,18 @@ class ApiKeyContext:
         return self.deployment_ids is None or deployment_id in self.deployment_ids
 
 
-# Whoever is acting: a signed-in person, or an API key.
-Principal = OrgContext | ApiKeyContext
+@dataclass(frozen=True)
+class ScheduleContext:
+    """The scheduler acting for one schedule of one organization (Phase 6C). Not a person."""
+
+    org_id: uuid.UUID
+    schedule_id: uuid.UUID
+
+
+# Whoever is acting: a signed-in person, an API key, or a schedule.
+Principal = OrgContext | ApiKeyContext | ScheduleContext
 
 
 def actor_user_id(ctx: Principal) -> uuid.UUID | None:
-    """The person behind the action, or None when an API key did it."""
+    """The person behind the action, or None when an API key or a schedule did it."""
     return ctx.user.id if isinstance(ctx, OrgContext) else None

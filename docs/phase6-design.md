@@ -1,8 +1,8 @@
 # Phase 6 design: deployments, triggers, evaluations, and the remainders
 
 Status: **proposed**; being built one step at a time, each as its own pull request. The decisions in
-section 8 were taken as recommended ("go on"). **6A (deployments)** and **6B (API keys)** are built, see
-`docs/deployments.md` and `docs/api-keys.md`; the rest is not started.
+section 8 were taken as recommended ("go on"). **6A (deployments)**, **6B (API keys)** and **6C (schedules)** are built, see
+`docs/deployments.md`, `docs/api-keys.md` and `docs/schedules.md`; the rest is not started.
 
 Phase 5 is complete in code (5E awaits your acceptance). `CLAUDE.md` says a phase starts only after
 the previous one is tested, so building starts once 5D and 5E are merged and green on your side.
@@ -123,6 +123,31 @@ there is something published to schedule, so they swap.)
   key use; rate limit; idempotency replay returns the original run; a stopped organization refuses.
 
 ### 6C Schedules
+
+**Built.** Differences from what follows, and why:
+
+- **Finding due schedules across organizations** uses a small `schedule_due` table (only schedule
+  id, organization id and time), kept in step with `schedules` by a database trigger, instead of
+  the `SECURITY DEFINER` function in section 3.6 (blind under `FORCE ROW LEVEL SECURITY` unless its
+  owner can bypass it, which hosted Supabase may not allow) or a Redis index (which would stop
+  schedules silently if Redis lost its data). It has no row level security on purpose and holds
+  nothing but identifiers and times; the application role can read it and cannot write it, and
+  after finding what is due every step runs inside that organization's own context.
+- **Cron library: `cronsim` 2.8**, chosen after checking both candidates: BSD licence, no
+  dependencies, released regularly (2.9 in November 2026), written around daylight saving rules.
+  `croniter` is MIT but pulls in `python-dateutil` and had just shipped a new major version.
+- **Exactly one run per moment** rests on the run's idempotency key (`schedule:<id>:<moment>`) as
+  well as the unique fire record and a compare-and-set on the schedule, not on a lock alone. A
+  crash between starting a run and recording it is tested.
+- **Daylight saving, as tested:** a fixed time of day that does not exist runs at the first valid
+  moment after the gap (02:30 becomes 03:00); one that happens twice runs once; a wildcard hour
+  (every hour at :15) runs every real hour, skipping a missing hour and running in both copies of a
+  repeated one.
+- Added: a **preview** endpoint (the next runs on both clocks before saving), and **retiring a
+  deployment or deleting its agent switches its schedules off** so a dead schedule does not record a
+  skip every time.
+- The grace period is **45 seconds** (below the shortest allowed interval, so at most one moment can
+  be on time); a moment older than that was missed.
 
 - Table `schedules` (deployment, 5-field cron, IANA time zone, input message, enabled, catch-up
   policy, next fire time) and `schedule_fires` (schedule, scheduled time, outcome, run id) with

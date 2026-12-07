@@ -59,6 +59,6 @@ when the deployment moves on.
 
 ## Not in 6A
 
-Programs can call a deployment with an API key since 6B (see `docs/api-keys.md`); schedules come in
-6C and webhooks in 6D. There is no screen for renaming (the API supports it) and no per-organization limit
+Programs can call a deployment with an API key since 6B (see `docs/api-keys.md`); schedules run a
+deployment on a cron schedule since 6C (see `docs/schedules.md`); webhooks come in 6D. There is no screen for renaming (the API supports it) and no per-organization limit
 setting for the number of deployments.

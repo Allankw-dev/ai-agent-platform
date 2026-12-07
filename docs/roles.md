@@ -18,6 +18,8 @@ grants nothing inside organizations today.
 | See deployments and their release history | yes | yes | yes | yes |
 | Publish, roll back, pause, resume and retire deployments | yes | yes | yes | no |
 | See, create, rotate and revoke API keys | yes | yes | no | no |
+| See schedules and what happened at each moment | yes | yes | yes | yes |
+| Create, change, switch on and off, and delete schedules | yes | yes | yes | no |
 | Emergency stop: cancel every open run and refuse new ones, and resume | yes | yes | no | no |
 | See approval requests and their exact arguments | yes | yes | yes | no |
 | Approve or reject an agent's action | yes | yes | no | no |

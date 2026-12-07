@@ -26,6 +26,8 @@ class Permission(enum.StrEnum):
     API_KEYS_MANAGE = "api_keys:manage"  # see, create, rotate and revoke API keys
     DEPLOYMENTS_VIEW = "deployments:view"  # see deployments and their release history
     DEPLOYMENTS_MANAGE = "deployments:manage"  # publish, roll back, pause, resume, retire, rename
+    SCHEDULES_VIEW = "schedules:view"  # see schedules and what happened at each moment
+    SCHEDULES_MANAGE = "schedules:manage"  # create, change, enable, disable and delete schedules
     RUNS_VIEW = "runs:view"
     RUNS_CREATE = "runs:create"  # start and cancel runs
     RUNS_STOP = "runs:stop"  # emergency stop: cancel every open run and refuse new ones; resume
@@ -51,6 +53,8 @@ GRANTS: dict[Permission, frozenset[OrgRole]] = {
     Permission.API_KEYS_MANAGE: frozenset({OrgRole.OWNER, OrgRole.ADMIN}),
     Permission.DEPLOYMENTS_VIEW: _ALL,
     Permission.DEPLOYMENTS_MANAGE: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
+    Permission.SCHEDULES_VIEW: _ALL,
+    Permission.SCHEDULES_MANAGE: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
     Permission.RUNS_VIEW: _ALL,
     Permission.RUNS_CREATE: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
     # Stopping everything is a big switch, so only owners and admins have it (developers can still
