@@ -93,5 +93,5 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - [ ] Phase 6: Deployments, triggers, evaluations and remainders. Design in `docs/phase6-design.md`
       (proposed, built step by step, one pull request each). [x] 6A deployments (built, awaiting
       acceptance), [x] 6B API keys (built, awaiting acceptance), [x] 6C schedules (built, awaiting
-      acceptance), [ ] 6D webhooks, retries, notifications,
+      acceptance), [ ] 6D webhooks (built, awaiting acceptance), retries, notifications,
       [ ] 6E evaluations, [ ] 6F monitoring, [ ] 6G conversations, [ ] 6H providers

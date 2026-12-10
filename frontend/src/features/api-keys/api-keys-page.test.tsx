@@ -73,7 +73,7 @@ describe("the list", () => {
     serve([
       apiKey({
         last_used_at: "2026-11-25T09:00:00Z",
-        expires_at: "2027-01-31T23:59:59Z",
+        expires_at: "2027-01-31T12:00:00Z", // midday, so it is Jan 31 in every time zone
         rate_limit_per_minute: 30,
         deployment_ids: ["dep-1", "dep-2"],
         scopes: ["runs:create"],

@@ -5,13 +5,33 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Props = { title: string; secret: string; onDone: () => void };
+type Props = {
+  title: string;
+  secret: string;
+  onDone: () => void;
+  /** What the secret is, as in "Copy this key now". */
+  noun?: string;
+  /** Why it cannot be shown again and what to do if it is lost. */
+  description?: string;
+  testId?: string;
+};
+
+const KEY_DESCRIPTION =
+  "Copy this key now and keep it somewhere safe, such as a secret manager. It will not be shown " +
+  "again. If you lose it, create or rotate a key.";
 
 /**
- * Shows a new API key. This is the only time it is ever shown: the server keeps a hash and cannot
- * produce it again, so the person must copy it now. It lives only in this component's state.
+ * Shows a new secret (an API key, a webhook's signing secret). This is the only time it is ever
+ * shown, so the person must copy it now. It lives only in this component's state.
  */
-export function SecretReveal({ title, secret, onDone }: Props) {
+export function SecretReveal({
+  title,
+  secret,
+  onDone,
+  noun = "key",
+  description = KEY_DESCRIPTION,
+  testId = "api-key-secret",
+}: Props) {
   const [copied, setCopied] = useState<"yes" | "no" | "failed">("no");
 
   async function copy() {
@@ -27,28 +47,25 @@ export function SecretReveal({ title, secret, onDone }: Props) {
     <Card className="border-accent/50">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>
-          Copy this key now and keep it somewhere safe, such as a secret manager. It will not be
-          shown again. If you lose it, create or rotate a key.
-        </CardDescription>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <code
-          data-testid="api-key-secret"
+          data-testid={testId}
           className="block select-all break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm"
         >
           {secret}
         </code>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" onClick={copy}>
-            Copy key
+            Copy {noun}
           </Button>
           <Button type="button" onClick={onDone}>
             I have saved it
           </Button>
           <span role="status" className="text-sm text-muted-foreground">
             {copied === "yes" && "Copied."}
-            {copied === "failed" && "Could not copy. Select the key and copy it by hand."}
+            {copied === "failed" && `Could not copy. Select the ${noun} and copy it by hand.`}
           </span>
         </div>
       </CardContent>

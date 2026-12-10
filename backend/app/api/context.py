@@ -41,10 +41,18 @@ class ScheduleContext:
     schedule_id: uuid.UUID
 
 
-# Whoever is acting: a signed-in person, an API key, or a schedule.
-Principal = OrgContext | ApiKeyContext | ScheduleContext
+@dataclass(frozen=True)
+class WebhookContext:
+    """A signed delivery to one webhook of one organization (Phase 6D). Not a person."""
+
+    org_id: uuid.UUID
+    webhook_id: uuid.UUID
+
+
+# Whoever is acting: a signed-in person, an API key, a schedule, or a webhook.
+Principal = OrgContext | ApiKeyContext | ScheduleContext | WebhookContext
 
 
 def actor_user_id(ctx: Principal) -> uuid.UUID | None:
-    """The person behind the action, or None when an API key or a schedule did it."""
+    """The person behind the action, or None when an API key, a schedule or a webhook did it."""
     return ctx.user.id if isinstance(ctx, OrgContext) else None

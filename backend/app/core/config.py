@@ -95,19 +95,33 @@ class Settings(BaseSettings):
     # Live run streaming (Phase 5A): how often the stream looks for new events, how often it
     # sends a keep-alive when nothing happened, and how long one connection lives before the
     # client reconnects from the last sequence number it saw.
+    run_stream_poll_seconds: float = Field(default=1.0, gt=0, le=10)
+    run_stream_heartbeat_seconds: float = Field(default=15.0, gt=0)
+    run_stream_max_seconds: float = Field(default=300.0, gt=0)
+
     # API keys (Phase 6B): requests per minute allowed per key unless the key sets its own, and the
     # most a key may ask for. Counted in Redis, shared by every API process.
     api_key_default_rate_limit_per_minute: int = Field(default=60, ge=1)
     api_key_max_rate_limit_per_minute: int = Field(default=1200, ge=1)
-    # Schedules (Phase 6C): the shortest allowed time between two runs of one schedule, and how
-    # many schedules an organization may have.
-    # How often the scheduler looks for schedules that are due.
+
+    # Schedules (Phase 6C): how often the scheduler looks for schedules that are due, the shortest
+    # allowed time between two runs of one schedule, and how many schedules an organization may
+    # have.
     schedule_tick_seconds: int = Field(default=15, ge=1)
     schedule_min_interval_seconds: int = Field(default=300, ge=60)
     max_schedules_per_org: int = Field(default=50, ge=1)
-    run_stream_poll_seconds: float = Field(default=1.0, gt=0, le=10)
-    run_stream_heartbeat_seconds: float = Field(default=15.0, gt=0)
-    run_stream_max_seconds: float = Field(default=300.0, gt=0)
+
+    # Webhooks (Phase 6D). How far a delivery's signed time may be from the server's clock, the
+    # largest body accepted (a run's whole message, instruction included, is capped at 20,000
+    # characters, so this stays well under it), deliveries per minute per webhook unless it sets its
+    # own, how many webhooks an organization may have, and how long delivered event ids are kept to
+    # recognise a repeat (a repeat older than the tolerance fails the time check anyway).
+    webhook_timestamp_tolerance_seconds: int = Field(default=300, ge=30, le=3600)
+    webhook_max_body_bytes: int = Field(default=16_384, ge=1024, le=16_384)
+    webhook_default_rate_limit_per_minute: int = Field(default=60, ge=1)
+    webhook_max_rate_limit_per_minute: int = Field(default=600, ge=1)
+    max_webhooks_per_org: int = Field(default=50, ge=1)
+    webhook_event_retention_days: int = Field(default=7, ge=1, le=90)
 
     # Credential encryption (Phase 4)
     credential_encryption_key: SecretStr | None = None

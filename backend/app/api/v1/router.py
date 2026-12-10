@@ -16,6 +16,8 @@ from app.api.v1 import (
     runs,
     schedules,
     tools,
+    webhook_hooks,
+    webhooks,
 )
 
 api_router = APIRouter()
@@ -34,3 +36,5 @@ api_router.include_router(integrations.router)
 api_router.include_router(approvals.router)
 api_router.include_router(tools.router)
 api_router.include_router(quotas.router)
+api_router.include_router(webhooks.router)
+api_router.include_router(webhook_hooks.router)

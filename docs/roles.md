@@ -20,6 +20,8 @@ grants nothing inside organizations today.
 | See, create, rotate and revoke API keys | yes | yes | no | no |
 | See schedules and what happened at each moment | yes | yes | yes | yes |
 | Create, change, switch on and off, and delete schedules | yes | yes | yes | no |
+| See webhooks, their addresses and what was delivered (never the secret) | yes | yes | yes | yes |
+| Create, change, rotate the secret of, switch on and off, and delete webhooks | yes | yes | yes | no |
 | Emergency stop: cancel every open run and refuse new ones, and resume | yes | yes | no | no |
 | See approval requests and their exact arguments | yes | yes | yes | no |
 | Approve or reject an agent's action | yes | yes | no | no |
