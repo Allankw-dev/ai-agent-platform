@@ -36,6 +36,11 @@ import type {
   ScheduleFire,
   ScheduleInput,
   SchedulePreview,
+  Webhook,
+  WebhookChanges,
+  WebhookDelivery,
+  WebhookInput,
+  WebhookWithSecret,
   RunControl,
   RunDetail,
   RunRead,
@@ -74,6 +79,11 @@ export const keys = {
     ["schedules", orgId, "fires", id, limit] as const,
   schedulePreview: (orgId: string, cron: string, timezone: string) =>
     ["schedules", orgId, "preview", cron, timezone] as const,
+  webhooks: (orgId: string) => ["webhooks", orgId] as const,
+  webhookList: (orgId: string, filters: unknown) => ["webhooks", orgId, "list", filters] as const,
+  webhook: (orgId: string, id: string) => ["webhooks", orgId, "one", id] as const,
+  webhookDeliveries: (orgId: string, id: string, limit: number) =>
+    ["webhooks", orgId, "deliveries", id, limit] as const,
   apiKeys: (orgId: string) => ["api-keys", orgId] as const,
   apiKeyList: (orgId: string, limit: number) => ["api-keys", orgId, "list", limit] as const,
   deployments: (orgId: string) => ["deployments", orgId] as const,
@@ -985,6 +995,103 @@ export function useDeleteSchedule(orgId: string, scheduleId: string) {
   return useMutation({
     mutationFn: () =>
       apiFetch<void>(`/organizations/${orgId}/schedules/${scheduleId}`, { method: "DELETE" }),
+    onSuccess: refresh,
+  });
+}
+
+// ---------- webhooks ----------
+
+export function useWebhooks(orgId: string, filters: { limit: number }) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.webhookList(orgId, filters),
+    queryFn: () =>
+      apiFetch<Page<Webhook>>(`/organizations/${orgId}/webhooks`, {
+        query: { limit: filters.limit },
+      }),
+    enabled,
+  });
+}
+
+export function useWebhook(orgId: string, webhookId: string) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.webhook(orgId, webhookId),
+    queryFn: () => apiFetch<Webhook>(`/organizations/${orgId}/webhooks/${webhookId}`),
+    enabled,
+  });
+}
+
+export function useWebhookDeliveries(orgId: string, webhookId: string, limit: number) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.webhookDeliveries(orgId, webhookId, limit),
+    queryFn: () =>
+      apiFetch<Page<WebhookDelivery>>(`/organizations/${orgId}/webhooks/${webhookId}/deliveries`, {
+        query: { limit },
+      }),
+    enabled,
+  });
+}
+
+function useRefreshWebhooks(orgId: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: keys.webhooks(orgId) });
+}
+
+/** The answer holds the secret. Callers keep it in component state only, never in the cache. */
+export function useCreateWebhook(orgId: string) {
+  const refresh = useRefreshWebhooks(orgId);
+  return useMutation({
+    mutationFn: (input: WebhookInput) =>
+      apiFetch<WebhookWithSecret>(`/organizations/${orgId}/webhooks`, {
+        method: "POST",
+        body: input,
+      }),
+    onSuccess: refresh,
+  });
+}
+
+export function useUpdateWebhook(orgId: string, webhookId: string) {
+  const refresh = useRefreshWebhooks(orgId);
+  return useMutation({
+    mutationFn: (changes: WebhookChanges) =>
+      apiFetch<Webhook>(`/organizations/${orgId}/webhooks/${webhookId}`, {
+        method: "PATCH",
+        body: changes,
+      }),
+    onSuccess: refresh,
+  });
+}
+
+export function useRotateWebhookSecret(orgId: string, webhookId: string) {
+  const refresh = useRefreshWebhooks(orgId);
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<WebhookWithSecret>(`/organizations/${orgId}/webhooks/${webhookId}/rotate-secret`, {
+        method: "POST",
+      }),
+    onSuccess: refresh,
+  });
+}
+
+export function useSetWebhookEnabled(orgId: string, webhookId: string) {
+  const refresh = useRefreshWebhooks(orgId);
+  return useMutation({
+    mutationFn: (enable: boolean) =>
+      apiFetch<Webhook>(
+        `/organizations/${orgId}/webhooks/${webhookId}/${enable ? "enable" : "disable"}`,
+        { method: "POST" },
+      ),
+    onSuccess: refresh,
+  });
+}
+
+export function useDeleteWebhook(orgId: string, webhookId: string) {
+  const refresh = useRefreshWebhooks(orgId);
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<void>(`/organizations/${orgId}/webhooks/${webhookId}`, { method: "DELETE" }),
     onSuccess: refresh,
   });
 }

@@ -42,19 +42,22 @@ def acting_as(
     org: uuid.UUID | None = None,
     invite_hash: str | None = None,
     api_key_hash: str | None = None,
+    webhook_id: uuid.UUID | None = None,
 ) -> Iterator[Connection]:
     """A runtime-role transaction with the tenant context set, like one API request."""
     with world.runtime.begin() as conn:
         conn.execute(
             text(
                 "SELECT set_config('app.user_id', :u, true), set_config('app.org_id', :o, true), "
-                "set_config('app.invite_hash', :h, true), set_config('app.api_key_hash', :k, true)"
+                "set_config('app.invite_hash', :h, true), set_config('app.api_key_hash', :k, true), "
+                "set_config('app.webhook_id', :w, true)"
             ),
             {
                 "u": str(user) if user else "",
                 "o": str(org) if org else "",
                 "h": invite_hash or "",
                 "k": api_key_hash or "",
+                "w": str(webhook_id) if webhook_id else "",
             },
         )
         yield conn
@@ -226,6 +229,30 @@ def test_an_api_key_hash_reveals_exactly_one_key_and_nothing_else(world: World) 
     ):
         with acting_as(world, **nothing) as conn:
             assert _scalar(conn, "SELECT count(*) FROM api_keys") == 0, nothing
+
+
+def test_a_webhook_id_reveals_exactly_one_webhook_and_nothing_else(world: World) -> None:
+    """A delivery names its webhook in the address and may find that row, to learn its
+    organization (Phase 6D). Nothing else opens, and the row cannot be changed this way."""
+    with acting_as(world, webhook_id=world.a.webhook) as conn:
+        assert _ids(conn, "SELECT id FROM webhooks") == {world.a.webhook}
+        for table in ("webhook_events", "deployments", "agent_runs", "api_keys", "audit_logs"):
+            assert _scalar(conn, f"SELECT count(*) FROM {table}") == 0, table
+        changed = conn.execute(
+            text("UPDATE webhooks SET enabled = false WHERE id = :w"), {"w": world.a.webhook}
+        )
+        assert changed.rowcount == 0
+        removed = conn.execute(text("DELETE FROM webhooks WHERE id = :w"), {"w": world.a.webhook})
+        assert removed.rowcount == 0
+
+    for nothing in (
+        {"webhook_id": uuid.uuid4()},  # an id that matches no webhook
+        {"webhook_id": world.a.agent},  # another kind of id
+        {},
+        {"user": world.a.user},
+    ):
+        with acting_as(world, **nothing) as conn:  # type: ignore[arg-type]
+            assert _scalar(conn, "SELECT count(*) FROM webhooks") == 0, nothing
 
 
 def test_the_due_index_holds_only_ids_and_times_and_cannot_be_written_by_the_app(

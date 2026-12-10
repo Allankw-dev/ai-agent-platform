@@ -24,6 +24,8 @@ TENANT_TABLES = (
     "api_key_deployments",
     "schedules",
     "schedule_fires",
+    "webhooks",
+    "webhook_events",
     "approvals",
     "conversations",
     "messages",
@@ -40,6 +42,7 @@ class OrgData:
     agent: uuid.UUID
     invite_hash: str
     api_key_hash: str
+    webhook: uuid.UUID
 
 
 def _one(conn: Connection, sql: str, **params: object) -> uuid.UUID:
@@ -198,6 +201,25 @@ def seed_org(conn: Connection, slug: str, tool: uuid.UUID) -> OrgData:
         ),
         {"o": org, "s": schedule},
     )
+    webhook = _one(
+        conn,
+        "INSERT INTO webhooks (org_id, deployment_id, name, instruction, encrypted_secret) "
+        "VALUES (:o, :d, 'Orders', 'Summarise the order.', decode('00', 'hex')) RETURNING id",
+        o=org,
+        d=deployment,
+    )
+    conn.execute(
+        text(
+            "INSERT INTO webhook_events (org_id, webhook_id, event_id, run_id) "
+            "VALUES (:o, :w, 'evt_1', :r)"
+        ),
+        {"o": org, "w": webhook, "r": run},
+    )
     return OrgData(
-        org=org, user=user, agent=agent, invite_hash=invite_hash, api_key_hash=api_key_hash
+        org=org,
+        user=user,
+        agent=agent,
+        invite_hash=invite_hash,
+        api_key_hash=api_key_hash,
+        webhook=webhook,
     )

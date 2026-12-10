@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.schemas.integration import IntegrationRead
+from app.schemas.webhook import DeliveryRead, WebhookRead, WebhookWithSecret
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
@@ -48,9 +49,45 @@ def test_the_credentials_service_is_only_used_by_the_integrations_service_and_to
         for path in _python_files()
         if re.search(r"services\.credentials|services import credentials", path.read_text())
     }
-    # Saving/removing a secret (the integrations service) and handing it to a running tool call
-    # (tools/integration_access.py) are the only two legitimate uses.
-    assert users <= {"services/integrations.py", "tools/integration_access.py"}
+    # Saving/removing a secret (the integrations service), handing it to a running tool call
+    # (tools/integration_access.py), and sealing or checking a webhook's signing secret (Phase 6D)
+    # are the only legitimate uses.
+    assert users <= {
+        "services/integrations.py",
+        "tools/integration_access.py",
+        "services/webhooks.py",
+        "services/webhook_receiver.py",
+    }
+
+
+def test_only_the_webhook_code_touches_the_encrypted_signing_secret() -> None:
+    allowed = {
+        APP / "models" / "webhooks.py",
+        APP / "services" / "webhooks.py",
+        APP / "services" / "webhook_receiver.py",
+    }
+    offenders = [
+        path.relative_to(APP).as_posix()
+        for path in _python_files()
+        if "encrypted_secret" in path.read_text() and path not in allowed
+    ]
+    assert offenders == []
+
+
+def test_a_webhook_secret_is_only_in_the_answer_to_creating_or_rotating() -> None:
+    """The signing secret is shown once. No other response model has a field that could hold it,
+    and only the create and rotate endpoints answer with the one that does."""
+    for model in (WebhookRead, DeliveryRead):
+        assert not {n for n in model.model_fields if re.search(r"secret$|token|password", n)}
+    assert "secret" in WebhookWithSecret.model_fields
+    users = {
+        path.relative_to(APP).as_posix()
+        for path in _python_files()
+        if "WebhookWithSecret" in path.read_text()
+    }
+    assert users == {"schemas/webhook.py", "services/webhooks.py", "api/v1/webhooks.py"}
+    router = (APP / "api" / "v1" / "webhooks.py").read_text()
+    assert router.count("response_model=WebhookWithSecret") == 2
 
 
 def test_no_response_model_has_a_field_for_the_secret() -> None:

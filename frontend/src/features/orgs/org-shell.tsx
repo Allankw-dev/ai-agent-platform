@@ -54,6 +54,7 @@ export function OrgShell({ children }: { children: React.ReactNode }) {
     { href: `/orgs/${org.id}/agents`, label: "Agents", exact: false },
     { href: `/orgs/${org.id}/deployments`, label: "Deployments", exact: false },
     { href: `/orgs/${org.id}/schedules`, label: "Schedules", exact: false },
+    { href: `/orgs/${org.id}/webhooks`, label: "Webhooks", exact: false },
     { href: `/orgs/${org.id}/runs`, label: "Runs", exact: false },
     ...(canViewApprovals(org.role)
       ? [

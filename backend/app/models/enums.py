@@ -49,6 +49,7 @@ class RunTrigger(enum.StrEnum):
     TEST = "test"
     API = "api"
     SCHEDULE = "schedule"
+    WEBHOOK = "webhook"
 
 
 class CatchUpPolicy(enum.StrEnum):

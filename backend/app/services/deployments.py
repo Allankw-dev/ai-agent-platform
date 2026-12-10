@@ -28,6 +28,7 @@ from app.schemas.deployment import (
 )
 from app.services import audit
 from app.services import schedules as schedule_service
+from app.services import webhooks as webhook_service
 from app.services.runs import DeploymentTarget
 
 MAX_DEPLOYMENTS_PER_ORG = 100
@@ -336,8 +337,10 @@ async def change_state(
         raise ApiError(409, "invalid_deployment_state", message)
     deployment.status = to
     if to is DeploymentStatus.RETIRED:
-        # A retired deployment can never run again, so nothing is left to schedule on it.
+        # A retired deployment can never run again, so nothing is left to schedule on it, and
+        # its webhooks are switched off.
         await schedule_service.disable_for_retired_deployment(session, ctx, deployment.id)
+        await webhook_service.disable_for_retired_deployment(session, ctx, deployment.id)
     await audit.record(
         session,
         org_id=ctx.org_id,
@@ -357,6 +360,7 @@ async def retire_for_deleted_agent(
     """A deleted agent cannot run, so its deployments are retired with it (no commit here)."""
     for deployment_id in await deployment_repo.retire_for_agent(session, ctx.org_id, agent_id):
         await schedule_service.disable_for_retired_deployment(session, ctx, deployment_id)
+        await webhook_service.disable_for_retired_deployment(session, ctx, deployment_id)
         await audit.record(
             session,
             org_id=ctx.org_id,

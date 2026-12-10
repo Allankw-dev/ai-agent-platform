@@ -1,8 +1,9 @@
 # Phase 6 design: deployments, triggers, evaluations, and the remainders
 
 Status: **proposed**; being built one step at a time, each as its own pull request. The decisions in
-section 8 were taken as recommended ("go on"). **6A (deployments)**, **6B (API keys)** and **6C (schedules)** are built, see
-`docs/deployments.md`, `docs/api-keys.md` and `docs/schedules.md`; the rest is not started.
+section 8 were taken as recommended ("go on"). **6A (deployments)**, **6B (API keys)**, **6C (schedules)** and the
+**webhooks part of 6D** are built, see `docs/deployments.md`, `docs/api-keys.md`, `docs/schedules.md` and
+`docs/webhooks.md`; per-tool retries, approval notifications and the rest are not started.
 
 Phase 5 is complete in code (5E awaits your acceptance). `CLAUDE.md` says a phase starts only after
 the previous one is tested, so building starts once 5D and 5E are merged and green on your side.
@@ -171,7 +172,10 @@ there is something published to schedule, so they swap.)
 
 ### 6D Webhooks, retries, notifications
 
-**Webhooks**
+**Webhooks** (built; see `docs/webhooks.md`. Two changes from the text below, both safer: the event
+id is part of what is signed, `"<t>.<event id>.<raw body>"`, so a captured delivery cannot be sent again
+under a new event id; and the body limit is 16 KB, because a run's whole message is capped at 20,000
+characters.)
 - `POST /api/v1/hooks/{webhook_id}`, public. The id is a random UUID. Every failure (unknown id,
   disabled, bad signature, stale timestamp) returns the same `401`, so nothing reveals which
   webhooks exist.

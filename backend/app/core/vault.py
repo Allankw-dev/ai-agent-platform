@@ -5,9 +5,11 @@ the CREDENTIAL_ENCRYPTION_KEY setting (base64 text), never in git. What is store
 nonce followed by the ciphertext and its authentication tag, with a `key_version` kept beside it so
 a new key can be introduced later.
 
-The organization and integration ids are mixed into the encryption as "associated data". A stored
-value copied onto another integration row, or into another organization, therefore fails to
-decrypt, and so does any tampered byte.
+The organization id, the id of the row that owns the secret and what kind of secret it is are mixed
+into the encryption as "associated data". A stored value copied onto another row, into another
+organization, or from one kind of secret to another (an integration's credential to a webhook's
+signing secret) therefore fails to decrypt, and so does any tampered byte. Integration credentials
+keep the exact associated data they always had, so values saved before webhooks existed still open.
 
 Generate a key with:  docker compose exec api python -m app.core.vault
 
@@ -67,8 +69,19 @@ def parse_key(raw: str) -> bytes:
     return decoded
 
 
-def _associated_data(org_id: uuid.UUID, integration_id: uuid.UUID, key_version: int) -> bytes:
-    return f"credential:v{key_version}:{org_id}:{integration_id}".encode("ascii")
+# What kind of secret a value is. Part of the associated data, so one kind can never be read as
+# another. "credential" is an integration's secret (the original, unchanged format).
+CREDENTIAL = "credential"
+WEBHOOK_SECRET = "webhook"  # noqa: S105 (a label for a kind of secret, not a secret)
+PURPOSES = frozenset({CREDENTIAL, WEBHOOK_SECRET})
+
+
+def _associated_data(
+    purpose: str, org_id: uuid.UUID, owner_id: uuid.UUID, key_version: int
+) -> bytes:
+    if purpose not in PURPOSES:
+        raise ValueError(f"Unknown kind of secret: {purpose!r}")
+    return f"{purpose}:v{key_version}:{org_id}:{owner_id}".encode("ascii")
 
 
 class Vault:
@@ -79,14 +92,23 @@ class Vault:
         self.key_version = key_version
 
     def encrypt(
-        self, secret: str, *, org_id: uuid.UUID, integration_id: uuid.UUID
+        self,
+        secret: str,
+        *,
+        org_id: uuid.UUID,
+        integration_id: uuid.UUID,
+        purpose: str = CREDENTIAL,
     ) -> tuple[bytes, int]:
-        """Returns (nonce + ciphertext + tag, key_version). A fresh random nonce every time."""
+        """Returns (nonce + ciphertext + tag, key_version). A fresh random nonce every time.
+
+        `integration_id` is the row that owns the secret: an integration, or for a webhook's
+        signing secret (purpose WEBHOOK_SECRET) the webhook.
+        """
         nonce = os.urandom(NONCE_BYTES)
         sealed = self._aead.encrypt(
             nonce,
             secret.encode("utf-8"),
-            _associated_data(org_id, integration_id, self.key_version),
+            _associated_data(purpose, org_id, integration_id, self.key_version),
         )
         return nonce + sealed, self.key_version
 
@@ -97,6 +119,7 @@ class Vault:
         *,
         org_id: uuid.UUID,
         integration_id: uuid.UUID,
+        purpose: str = CREDENTIAL,
     ) -> str:
         if key_version != self.key_version:
             raise VaultDecryptError("The stored credential uses an unknown key version.")
@@ -105,7 +128,7 @@ class Vault:
         nonce, sealed = payload[:NONCE_BYTES], payload[NONCE_BYTES:]
         try:
             plain = self._aead.decrypt(
-                nonce, sealed, _associated_data(org_id, integration_id, key_version)
+                nonce, sealed, _associated_data(purpose, org_id, integration_id, key_version)
             )
         except InvalidTag as exc:
             raise VaultDecryptError("The stored credential could not be decrypted.") from exc

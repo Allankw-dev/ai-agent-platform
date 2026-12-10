@@ -178,3 +178,44 @@ def test_redact_secret_in_strings_and_nested_data() -> None:
 
 def test_redact_secret_with_an_empty_secret_changes_nothing() -> None:
     assert redact_secret("abc", "") == "abc"
+
+
+# ---------- kinds of secret (Phase 6D) ----------
+
+
+def test_credentials_keep_the_associated_data_they_always_had(vault: Vault) -> None:
+    """A credential saved before webhooks existed was sealed with exactly this associated data.
+    It must still open, or every saved integration secret would be lost on upgrade."""
+    nonce = b"\x01" * NONCE_BYTES
+    legacy = f"credential:v{vault.key_version}:{ORG}:{INTEGRATION}".encode("ascii")
+    payload = nonce + vault._aead.encrypt(nonce, SECRET.encode(), legacy)
+    assert vault.decrypt(payload, vault.key_version, org_id=ORG, integration_id=INTEGRATION) == (
+        SECRET
+    )
+
+
+def test_a_webhook_secret_cannot_be_read_as_a_credential_or_the_other_way(vault: Vault) -> None:
+    hook = vault.encrypt(
+        SECRET, org_id=ORG, integration_id=INTEGRATION, purpose=vault_module.WEBHOOK_SECRET
+    )
+    with pytest.raises(VaultDecryptError):
+        vault.decrypt(*hook, org_id=ORG, integration_id=INTEGRATION)
+    credential = seal(vault)
+    with pytest.raises(VaultDecryptError):
+        vault.decrypt(
+            *credential,
+            org_id=ORG,
+            integration_id=INTEGRATION,
+            purpose=vault_module.WEBHOOK_SECRET,
+        )
+    assert (
+        vault.decrypt(
+            *hook, org_id=ORG, integration_id=INTEGRATION, purpose=vault_module.WEBHOOK_SECRET
+        )
+        == SECRET
+    )
+
+
+def test_an_unknown_kind_of_secret_is_refused(vault: Vault) -> None:
+    with pytest.raises(ValueError, match="Unknown kind"):
+        vault.encrypt(SECRET, org_id=ORG, integration_id=INTEGRATION, purpose="other")

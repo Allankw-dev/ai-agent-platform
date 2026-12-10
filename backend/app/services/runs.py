@@ -13,6 +13,7 @@ from app.api.context import (
     OrgContext,
     Principal,
     ScheduleContext,
+    WebhookContext,
     actor_user_id,
 )
 from app.core.config import get_settings
@@ -251,6 +252,7 @@ async def create_run(
             "trigger": (trigger or RunTrigger(body.trigger)).value,
             **({"api_key_id": str(ctx.key_id)} if isinstance(ctx, ApiKeyContext) else {}),
             **({"schedule_id": str(ctx.schedule_id)} if isinstance(ctx, ScheduleContext) else {}),
+            **({"webhook_id": str(ctx.webhook_id)} if isinstance(ctx, WebhookContext) else {}),
             **({"deployment_id": str(deployment_id)} if deployment_id else {}),
         },
     )

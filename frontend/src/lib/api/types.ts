@@ -160,6 +160,9 @@ export type RunEvent = {
 export type StepType = "llm_call" | "tool_call" | "approval" | "error";
 export type StepStatus = "running" | "awaiting_approval" | "succeeded" | "failed" | "skipped";
 
+/** What started a run: a person, a test, an API key, a schedule or a webhook delivery. */
+export type RunTrigger = "manual" | "test" | "api" | "schedule" | "webhook";
+
 export type RunRead = {
   id: string;
   agent_id: string;
@@ -169,7 +172,7 @@ export type RunRead = {
   // Set when the run was started through a deployment.
   deployment_id: string | null;
   status: RunStatus;
-  trigger: "manual" | "test" | "api";
+  trigger: RunTrigger;
   input: { message?: string };
   output: { text?: string; iterations?: number } | null;
   error: string | null;
@@ -453,3 +456,49 @@ export type ScheduleInput = {
 export type ScheduleChanges = Partial<
   Pick<ScheduleInput, "name" | "cron" | "timezone" | "message" | "catch_up">
 >;
+
+/** A public address that starts a run of a deployment for each signed delivery (Phase 6D). */
+export type Webhook = {
+  id: string;
+  deployment_id: string;
+  deployment_name: string;
+  deployment_slug: string;
+  name: string;
+  /** What the agent is asked to do with each delivery. */
+  instruction: string;
+  enabled: boolean;
+  /** Where to send deliveries, relative to the API's address. */
+  path: string;
+  secret_rotated_at: string;
+  rate_limit_per_minute: number | null;
+  effective_rate_limit_per_minute: number;
+  accepted_total: number;
+  rejected_total: number;
+  refused_total: number;
+  last_delivery_at: string | null;
+  created_at: string;
+};
+
+/** The answer to creating a webhook or rotating its secret: the only time the secret is shown. */
+export type WebhookWithSecret = Webhook & { secret: string };
+
+export type WebhookInput = {
+  deployment_id: string;
+  name: string;
+  instruction: string;
+  enabled: boolean;
+  rate_limit_per_minute: number | null;
+};
+
+export type WebhookChanges = Partial<
+  Pick<WebhookInput, "name" | "instruction" | "rate_limit_per_minute">
+>;
+
+/** One event that started a run. Never its contents. */
+export type WebhookDelivery = {
+  id: string;
+  event_id: string;
+  run_id: string;
+  run_status: RunStatus | null;
+  received_at: string;
+};

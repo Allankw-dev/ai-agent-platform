@@ -11,6 +11,7 @@ from app.models import (
     runs,
     schedules,
     usage,
+    webhooks,
 )
 from app.models.base import Base
 
@@ -26,4 +27,5 @@ __all__ = [
     "runs",
     "schedules",
     "usage",
+    "webhooks",
 ]

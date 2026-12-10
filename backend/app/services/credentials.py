@@ -1,9 +1,13 @@
-"""Saving, removing and (for tools only) reading an integration's secret.
+"""Saving, removing and (for tools only) reading an integration's secret, and the webhook
+signing secrets.
 
-This is the only module that decrypts a stored credential. The API never returns a secret:
+This is the only module that decrypts a stored secret. The API never returns a secret:
 `reveal_secret` is for server-side code that must act with it, such as a tool handler running in
 the worker. Callers must not log the value, store it in a run step, or send it to a model, and
 should pass tool output through `app.core.vault.redact_secret` before recording it.
+
+A webhook's signing secret never leaves this module once it is stored: `check_webhook_signature`
+decrypts it, checks the delivery's signature and answers yes or no.
 """
 
 import uuid
@@ -12,8 +16,14 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.context import OrgContext
+from app.core import webhook_signature
 from app.core.errors import ApiError
-from app.core.vault import VaultNotConfiguredError, get_vault
+from app.core.vault import (
+    WEBHOOK_SECRET,
+    VaultDecryptError,
+    VaultNotConfiguredError,
+    get_vault,
+)
 from app.models.enums import CredentialKind
 from app.repositories import credentials as credential_repo
 from app.services import audit
@@ -90,3 +100,51 @@ async def reveal_secret(
         org_id=org_id,
         integration_id=integration_id,
     )
+
+
+def seal_webhook_secret(org_id: uuid.UUID, webhook_id: uuid.UUID, secret: str) -> tuple[bytes, int]:
+    """Encrypt a webhook's new signing secret, bound to its organization and to that webhook.
+
+    Returns (encrypted value, key version). Raises a 503 ApiError when the server has no key, so a
+    webhook is never created that could not check its own deliveries.
+    """
+    try:
+        vault = get_vault()
+    except VaultNotConfiguredError as exc:
+        raise ApiError(
+            503,
+            "webhooks_not_configured",
+            "Webhooks need CREDENTIAL_ENCRYPTION_KEY to be set on the server. Generate one with "
+            "'docker compose exec api python -m app.core.vault'.",
+        ) from exc
+    return vault.encrypt(secret, org_id=org_id, integration_id=webhook_id, purpose=WEBHOOK_SECRET)
+
+
+def check_webhook_signature(
+    encrypted: bytes,
+    key_version: int,
+    *,
+    org_id: uuid.UUID,
+    webhook_id: uuid.UUID,
+    parsed: webhook_signature.ParsedSignature,
+    event_id: str,
+    body: bytes,
+) -> bool:
+    """Whether a delivery was signed with this webhook's secret. The secret is never returned.
+
+    A stored value that cannot be decrypted (moved from another row, tampered with, or saved under
+    another key) answers False and is logged without any detail of the value. Raises
+    VaultNotConfiguredError when the server has no key at all.
+    """
+    try:
+        secret = get_vault().decrypt(
+            encrypted,
+            key_version,
+            org_id=org_id,
+            integration_id=webhook_id,
+            purpose=WEBHOOK_SECRET,
+        )
+    except VaultDecryptError:
+        log.warning("webhook.secret_unreadable", webhook_id=str(webhook_id))
+        return False
+    return webhook_signature.matches(secret, parsed, event_id, body)

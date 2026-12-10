@@ -19,7 +19,8 @@ _SET_CONTEXT = text(
     "SELECT set_config('app.user_id', :user_id, true), "
     "set_config('app.org_id', :org_id, true), "
     "set_config('app.invite_hash', :invite_hash, true), "
-    "set_config('app.api_key_hash', :api_key_hash, true)"
+    "set_config('app.api_key_hash', :api_key_hash, true), "
+    "set_config('app.webhook_id', :webhook_id, true)"
 )
 
 
@@ -33,6 +34,9 @@ class TenantContext:
     # SHA-256 of an API key. Lets the holder of the key (and only them) find its row before anything
     # is known about which organization it belongs to; the same idea as the invitation token above.
     api_key_hash: str | None = None
+    # The id of a webhook a delivery was addressed to. Lets that delivery find its one webhook row,
+    # and so its organization, before anything else is known (Phase 6D).
+    webhook_id: uuid.UUID | None = None
 
     def params(self) -> dict[str, str]:
         # An empty string means "unset"; the SQL helper functions map it to NULL.
@@ -41,6 +45,7 @@ class TenantContext:
             "org_id": str(self.org_id) if self.org_id else "",
             "invite_hash": self.invite_hash or "",
             "api_key_hash": self.api_key_hash or "",
+            "webhook_id": str(self.webhook_id) if self.webhook_id else "",
         }
 
 
@@ -60,10 +65,15 @@ async def use_tenant(
     org_id: uuid.UUID | None = None,
     invite_hash: str | None = None,
     api_key_hash: str | None = None,
+    webhook_id: uuid.UUID | None = None,
 ) -> None:
     """Set the tenant context now and for every later transaction of this session."""
     context = TenantContext(
-        user_id=user_id, org_id=org_id, invite_hash=invite_hash, api_key_hash=api_key_hash
+        user_id=user_id,
+        org_id=org_id,
+        invite_hash=invite_hash,
+        api_key_hash=api_key_hash,
+        webhook_id=webhook_id,
     )
     session.sync_session.info[INFO_KEY] = context
     await session.execute(_SET_CONTEXT, context.params())

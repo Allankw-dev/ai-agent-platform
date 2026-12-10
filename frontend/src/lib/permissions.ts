@@ -57,6 +57,11 @@ export const canManageLimits = (role: OrgRole) => role === "owner" || role === "
 export const canManageSchedules = (role: OrgRole) =>
   role === "owner" || role === "admin" || role === "developer";
 
+/** Create, change, rotate the secret of, switch on and off, and delete webhooks. Everyone can
+ * see them; the secret is shown once, to whoever creates or rotates it. */
+export const canManageWebhooks = (role: OrgRole) =>
+  role === "owner" || role === "admin" || role === "developer";
+
 /** See, create, rotate and revoke API keys. Keys act for the whole organization. */
 export const canManageApiKeys = (role: OrgRole) => role === "owner" || role === "admin";
 
