@@ -25,7 +25,7 @@ from app.core.vault import redact_secret
 from app.models.enums import IntegrationProvider
 from app.schemas.integration import SlackConfig
 from app.tools import register
-from app.tools.base import ToolContext, ToolError
+from app.tools.base import ResolvedIntegration, ToolContext, ToolError
 from app.tools.http import Credential, HttpFetcher
 from app.tools.netsafety import SafeUrl
 
@@ -131,16 +131,8 @@ def interpret_response(result: dict[str, Any], channel: str) -> dict[str, Any]:
     raise ToolError(_FRIENDLY_ERRORS.get(code, f"Slack refused the message ({code})."))
 
 
-@register("slack.send_message", prepare=prepare_arguments)
-async def send_message(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
-    final = prepare_arguments(arguments)  # idempotent, so safe even if the engine did it already
-    channel, text = final["channel"], final["text"]
-
-    if context.integrations is None:
-        raise ToolError("This tool is not connected to an integration.")
-    integration = await context.integrations.resolve(
-        context.tool_config.get("integration_id"), IntegrationProvider.SLACK
-    )
+async def post_message(integration: ResolvedIntegration, channel: str, text: str) -> dict[str, Any]:
+    """Post `text`, as it is, to an allowed channel. The caller has already made it inert."""
     try:
         config = SlackConfig.model_validate(integration.config)
     except ValidationError:
@@ -185,3 +177,14 @@ async def send_message(arguments: dict[str, Any], context: ToolContext) -> dict[
     )
     cleaned: dict[str, Any] = redact_secret(result, integration.secret)
     return interpret_response(cleaned, channel)
+
+
+@register("slack.send_message", prepare=prepare_arguments)
+async def send_message(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
+    final = prepare_arguments(arguments)  # idempotent, so safe even if the engine did it already
+    if context.integrations is None:
+        raise ToolError("This tool is not connected to an integration.")
+    integration = await context.integrations.resolve(
+        context.tool_config.get("integration_id"), IntegrationProvider.SLACK
+    )
+    return await post_message(integration, final["channel"], final["text"])

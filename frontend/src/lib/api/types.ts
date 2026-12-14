@@ -268,6 +268,26 @@ export type Approval = {
   decided_by_name: string | null;
   decided_at: string | null;
   decision_note: string | null;
+  /** The organization requires a different approver, and the reader started this run. */
+  needs_other_approver: boolean;
+};
+
+/** Where approval alerts go, and whether a different person must approve. */
+export type ApprovalSettings = {
+  require_separate_approver: boolean;
+  slack: {
+    integration_id: string;
+    integration_name: string;
+    channel: string;
+    last_attempt_at: string | null;
+    /** Why the latest alert did not arrive, or null if it did. */
+    last_error: string | null;
+  } | null;
+};
+
+export type ApprovalSettingsInput = {
+  require_separate_approver: boolean;
+  slack: { integration_id: string; channel: string } | null;
 };
 
 /** An organization's run limits. `customized` is false while the platform defaults apply. */

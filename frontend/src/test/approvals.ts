@@ -22,6 +22,7 @@ export function approval(overrides: Partial<Approval> = {}): Approval {
     decided_by_name: null,
     decided_at: null,
     decision_note: null,
+    needs_other_approver: false,
     ...overrides,
   };
 }

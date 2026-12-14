@@ -51,6 +51,7 @@ from app.models.runs import Approval
 from app.repositories import agents as agent_repo
 from app.repositories import approvals as approval_repo
 from app.repositories import runs as run_repo
+from app.services import approval_alerts
 from app.tools.base import ToolContext, ToolDefinition
 from app.tools.integration_access import DatabaseIntegrationAccess
 
@@ -132,8 +133,8 @@ async def _pause(
     run_id: uuid.UUID,
     state: EngineState,
     attempt: int,
-) -> None:
-    """Save the loop's state and park the run until a person decides."""
+) -> bool:
+    """Save the loop's state and park the run until a person decides. False if it did not park."""
     async with maker() as session:
         await use_tenant(session, org_id=org_id)
         paused = await run_repo.pause(
@@ -144,6 +145,7 @@ async def _pause(
             await approval_repo.cancel_for_run(session, org_id, run_id)
             await run_repo.end_awaiting_steps(session, [run_id], run_repo.NO_DECISION_STEP)
         await session.commit()
+    return paused
 
 
 async def _close(
@@ -408,7 +410,8 @@ async def _execute(
         if outcome is Outcome.CANCELLED:
             return  # the API already marked the run cancelled
         if outcome is Outcome.AWAITING_APPROVAL:
-            await _pause(maker, org_id, run_id, state, attempt)
+            if await _pause(maker, org_id, run_id, state, attempt):
+                await approval_alerts.run_is_waiting(maker, org_id, run_id)
             return
         text = state.get("final_text", "")
         output: dict[str, object] = {"text": text, "iterations": state.get("iterations", 0)}

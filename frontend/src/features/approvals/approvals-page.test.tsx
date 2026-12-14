@@ -46,6 +46,21 @@ function serve(all: Approval[]) {
   });
 }
 
+describe("approval settings", () => {
+  it("are linked for owners and admins only", async () => {
+    serve([]);
+    const { unmount } = render("admin");
+    expect(await screen.findByRole("link", { name: "Approval settings" })).toHaveAttribute(
+      "href",
+      "/orgs/org-1/approvals/settings",
+    );
+    unmount();
+    render("developer");
+    await screen.findByText("Nothing is waiting for a decision");
+    expect(screen.queryByRole("link", { name: "Approval settings" })).toBeNull();
+  });
+});
+
 describe("who can see the inbox", () => {
   it("tells members they have no access, and asks the server for nothing", () => {
     render("member");

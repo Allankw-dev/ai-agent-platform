@@ -37,6 +37,8 @@ class ApprovalRow:
     agent_version: int
     tool_name: str | None
     decided_by_name: str | None
+    # Who started the run; None when an API key, a schedule or a webhook did.
+    run_started_by_id: uuid.UUID | None
 
 
 def _rows_query() -> Any:
@@ -49,6 +51,7 @@ def _rows_query() -> Any:
             Tool.name,
             User.full_name,
             User.email,
+            AgentRun.created_by_id,
         )
         .join(AgentRun, AgentRun.id == Approval.run_id)
         .join(Agent, Agent.id == AgentRun.agent_id)
@@ -59,7 +62,7 @@ def _rows_query() -> Any:
 
 
 def _row(values: Any) -> ApprovalRow:
-    approval, agent_id, agent_name, version, tool_name, full_name, email = values
+    approval, agent_id, agent_name, version, tool_name, full_name, email, started_by_id = values
     return ApprovalRow(
         approval=approval,
         agent_id=agent_id,
@@ -67,6 +70,7 @@ def _row(values: Any) -> ApprovalRow:
         agent_version=int(version),
         tool_name=tool_name,
         decided_by_name=(full_name or email) if approval.decided_by_id else None,
+        run_started_by_id=started_by_id,
     )
 
 

@@ -72,6 +72,30 @@ queue_unavailable` (see "If something fails").
   approval ("Review and decide", or "View the request" for developers).
 - Members see none of this. Developers see requests but get no decision buttons.
 
+## Approval settings
+
+Owners and admins open **Approvals > Approval settings** (`GET` and `PUT
+/organizations/{org}/approval-settings`; developers can read them). Both settings are off at first.
+
+**Slack alerts.** When a run pauses for a decision, one message goes to the channel you chose:
+"*agent* is asking to use *tool*. Nothing happens until someone decides", with a link to the request.
+
+- It carries names and a link only. The arguments, the agent's reasoning and the run's message are
+  never sent, because Slack is a third party. People read them after signing in.
+- Names cannot ping a channel or pose as a link (the same escaping as `docs/slack-tool.md`).
+- It uses an existing Slack integration, and the channel must be on its allowed list. The bot token
+  stays in the vault.
+- It is sent after the run is safely parked. If Slack fails, the run is unaffected and the reason is
+  shown on the settings page. **Send a test message** (`POST .../approval-settings/test`) checks it.
+- Deleting the integration turns the alerts off.
+- The link uses `FRONTEND_URL`, so set that to your real address when you deploy.
+
+**Require a different person to approve.** The person who started a run cannot approve its actions
+(`403 separate_approver_required`); they can still reject them. Runs started by a schedule, a webhook
+or an API key have no starter, so any owner or admin can approve. You need two owners or admins, or
+runs started by the only one can never be approved. The rule is stored on the organization, so
+deleting a Slack integration cannot switch it off.
+
 ## Why it is safe
 
 | Risk | What prevents it |
@@ -103,9 +127,9 @@ queue_unavailable` (see "If something fails").
 - The action is checked again when it runs. Rules that depend on the integration (an allowed host
   or channel) are therefore enforced at that moment, so a person can approve an action that then
   fails because the host or channel is not allowed. The failure is shown to the agent.
-- Self-approval is allowed for now: the person who started a run may approve it.
 - The model's stated reason is its own claim, shown for context, not a guarantee.
-- No notifications yet: someone has to look at the inbox.
+- Alerts go to one Slack channel per organization. There is no email yet. An alert is sent once and
+  not retried, so the inbox stays the place to check.
 - One decision at a time per run; there is no bulk approve.
 
 ## Try it from PowerShell

@@ -7,6 +7,7 @@ from app.models import Base
 from tests.integration.conftest import alembic_config
 
 EXPECTED_TABLES = {
+    "approval_alerts",
     "webhooks",
     "webhook_events",
     "schedules",

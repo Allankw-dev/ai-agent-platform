@@ -6,6 +6,7 @@ engine), orchestrated by LangGraph, executed by Celery workers, stored in Postgr
 and `docs/er-diagram.md`.
 
 ## Roadmap
+What to build next, and why, is in `docs/product-plan.md` (approved): its build order comes first.
 The plan for everything after Phase 4 is in `docs/MASTER_BUILD_INSTRUCTION.md` (revised). Follow its
 phase order and engineering rules. Where it and this file disagree, ask.
 
@@ -20,6 +21,9 @@ phase order and engineering rules. Where it and this file disagree, ask.
 - Develop in Linux/WSL2 or Docker. Docker Compose runs the stack.
 
 ## Commands
+All checks on this computer: `.\scripts\check.ps1` (`-Quick` skips the slow ones, `-E2E` adds the
+browser tests). GitHub Actions is not running for now, so use this before merging.
+
 Stack: `cp .env.example .env` then `docker compose up --build` (API :8000, web :3000; both changeable with `API_PORT` / `WEB_PORT` in `.env`).
 
 Backend (in `backend/`, Python 3.12 pinned, managed by uv):
@@ -93,5 +97,6 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - [ ] Phase 6: Deployments, triggers, evaluations and remainders. Design in `docs/phase6-design.md`
       (proposed, built step by step, one pull request each). [x] 6A deployments (built, awaiting
       acceptance), [x] 6B API keys (built, awaiting acceptance), [x] 6C schedules (built, awaiting
-      acceptance), [ ] 6D webhooks (built, awaiting acceptance), retries, notifications,
+      acceptance), [ ] 6D webhooks and approval alerts with the separate approver (built, awaiting acceptance),
+      retries not started,
       [ ] 6E evaluations, [ ] 6F monitoring, [ ] 6G conversations, [ ] 6H providers
