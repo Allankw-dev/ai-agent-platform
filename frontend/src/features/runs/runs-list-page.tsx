@@ -107,7 +107,7 @@ export function RunsListPage() {
             <CardDescription>
               {filtering
                 ? "Try different filters."
-                : "Open an agent and use “Run this agent” to start one."}
+                : "Open an agent and use “Try it” to start one."}
             </CardDescription>
           </CardHeader>
         </Card>

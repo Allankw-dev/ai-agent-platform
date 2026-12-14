@@ -77,6 +77,16 @@ async def list_steps(session: AsyncSession, run_id: uuid.UUID) -> list[RunStep]:
     return list(rows)
 
 
+async def any_succeeded(session: AsyncSession, org_id: uuid.UUID) -> bool:
+    """Whether any run of the organization ever finished successfully (uses the status index)."""
+    found = await session.scalar(
+        select(AgentRun.id)
+        .where(AgentRun.org_id == org_id, AgentRun.status == RunStatus.SUCCEEDED)
+        .limit(1)
+    )
+    return found is not None
+
+
 async def may_have_acted(session: AsyncSession, run_id: uuid.UUID) -> bool:
     """Whether the run started an approved action that changes something outside. Running it again
     could then do that a second time. Tools that only read or calculate do not count."""

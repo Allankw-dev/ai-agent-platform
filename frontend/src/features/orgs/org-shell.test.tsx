@@ -2,7 +2,8 @@ import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OrgShell } from "@/features/orgs/org-shell";
-import { apiError, apiFetch, routeApi } from "@/test/api-mock";
+import { AI_STATUS, NOTHING_CONNECTED } from "@/test/agents";
+import { apiError, apiFetch, callsTo, routeApi } from "@/test/api-mock";
 import { resetAuth } from "@/test/auth-mock";
 import { nav, resetNavigation } from "@/test/next-navigation";
 import { renderWithQuery } from "@/test/render";
@@ -235,5 +236,18 @@ describe("OrgShell", () => {
       const tab = await screen.findByRole("link", { name: "Approvals" });
       expect(tab).toHaveAttribute("aria-current", "page");
     });
+  });
+
+  it("leaves connecting an AI account to the setup guide on the Overview", async () => {
+    const routes = { "GET /organizations/org-1": ORG, [AI_STATUS]: NOTHING_CONNECTED };
+    routeApi(routes);
+    const { unmount } = renderWithQuery(<OrgShell>x</OrgShell>);
+    await screen.findByRole("heading", { name: "Acme Inc" });
+    expect(callsTo("GET", AI_STATUS.slice(4))).toHaveLength(0);
+    unmount();
+
+    nav.pathname = "/orgs/org-1/runs";
+    renderWithQuery(<OrgShell>x</OrgShell>);
+    expect(await screen.findByText("Connect an AI provider to run agents.")).toBeInTheDocument();
   });
 });

@@ -74,6 +74,16 @@ function HttpPreview({ input }: { input: Record<string, unknown> }) {
   );
 }
 
+function CalculationPreview({ input }: { input: Record<string, unknown> }) {
+  return (
+    <dl>
+      <Row label="Calculation">
+        <code className="break-all font-mono text-sm">{str(input.expression)}</code>
+      </Row>
+    </dl>
+  );
+}
+
 /**
  * What will run if this is approved, in plain words for the tools people approve most, followed
  * by the exact data for every tool. The data is the real arguments, so what is on screen is what
@@ -90,6 +100,7 @@ export function ActionPreview({
     <div className="space-y-4">
       {toolKey === "slack.send_message" && <SlackPreview input={input} />}
       {toolKey === "http.request" && <HttpPreview input={input} />}
+      {toolKey === "utility.calculate" && <CalculationPreview input={input} />}
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
           Exact data

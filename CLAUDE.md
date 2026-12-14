@@ -112,5 +112,5 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
       `docs/ai-connections-design.md`: [x] A own keys with Gemini (built, awaiting acceptance),
       [x] B shared client (built, awaiting acceptance), [ ] C OpenAI, [ ] D Anthropic)
 - [ ] First five minutes (step 3 of `docs/product-plan.md`). Design in `docs/first-five-minutes-design.md`,
-      approved. [x] A connecting and choosing a model (built, awaiting acceptance), [ ] B starter agents
-      and guided setup, [ ] C Activity, [ ] D menu and phone
+      approved. [x] A connecting and choosing a model (built, awaiting acceptance), [x] B starter agents,
+      guided setup and Try it (built, awaiting acceptance), [ ] C Activity, [ ] D menu and phone

@@ -43,7 +43,15 @@ same roles; everyone can view runs. See `docs/engine.md`.
 Organization pages have an **Agents** tab (`/orgs/{org}/agents`):
 
 - **List:** search by name, filter by status, and see each agent's status, version and model.
-- **Create / edit:** one form for details, behavior (model, instructions, objectives), tools, and
+- **Create:** starts with five **starter agents** or a blank one (`/agents/new?starter=...`). A starter
+  asks for a name and one thing about the business, and picks the AI account, model, integration and
+  Slack channel by itself where there is only one sensible choice. It fills in the ordinary "create
+  agent" request, so the result is an agent like any other. They are in
+  `frontend/src/features/agents/starters.ts`. What they send is written to
+  `backend/tests/fixtures/starter_agents.json` (`npx vitest run starters -u`), and a backend test
+  creates each one through the real API. A starter's tools that post or change anything always need
+  approval.
+- **The blank form, and edit:** one form for details, behavior (model, instructions, objectives), tools, and
   limits. The model box takes any name, because model names change. Its list shows what the
   chosen connection's key can really use, recommended models first. The recommended names are in
   `app/engine/model_catalog.py` and, for this server's own key, in `agent-form-model.ts`: keep them in

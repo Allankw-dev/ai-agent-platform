@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { starterById } from "@/features/agents/starters";
 import { IntegrationCard } from "@/features/integrations/integration-card";
 import { IntegrationForm } from "@/features/integrations/integration-form";
 import {
@@ -53,6 +56,21 @@ const SECTIONS: Record<Kind, { title: string; about: string; add: string; empty:
   },
 };
 
+/** For people sent here in the middle of something: the way back to it. */
+function WayBack({ orgId }: { orgId: string }) {
+  const params = useSearchParams();
+  const starter = starterById(params.get("starter"));
+  if (!starter && params.get("setup") === null) return null;
+  return (
+    <Link
+      href={starter ? `/orgs/${orgId}/agents/new?starter=${starter.id}` : `/orgs/${orgId}`}
+      className="text-sm text-accent hover:underline"
+    >
+      {starter ? `Back to ${starter.name}` : "Back to setting up your first agent"}
+    </Link>
+  );
+}
+
 function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: boolean }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [adding, setAdding] = useState<Kind | null>(null);
@@ -98,6 +116,7 @@ function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: bool
           Connections to outside services. Keys and secrets are stored encrypted and can be replaced
           or removed, but never shown again.
         </p>
+        <WayBack orgId={orgId} />
       </div>
 
       {!mayManage && (

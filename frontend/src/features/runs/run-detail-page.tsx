@@ -11,79 +11,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import { useCurrentOrg } from "@/features/orgs/org-context";
 import { ConfirmRepeat } from "@/features/runs/confirm-repeat";
+import { RunOutcome } from "@/features/runs/run-outcome";
 import { RunStatusBadge } from "@/features/runs/run-status-badge";
 import { StepTimeline } from "@/features/runs/step-timeline";
-import { SwitchModel } from "@/features/runs/switch-model";
+import { SwitchModel, canSwitchModel } from "@/features/runs/switch-model";
 import { ApiError } from "@/lib/api-client";
 import { isActiveRun, useCancelRun, useRun, useStartRun } from "@/lib/api/queries";
-import type { RunDetail } from "@/lib/api/types";
-import {
-  formatCost,
-  formatDateTime,
-  formatDuration,
-  formatWait,
-  newIdempotencyKey,
-  secondsSince,
-} from "@/lib/format";
-import {
-  canDecideApprovals,
-  canManageAgents,
-  canRunAgents,
-  canViewApprovals,
-} from "@/lib/permissions";
+import { formatCost, formatDateTime, formatDuration, newIdempotencyKey } from "@/lib/format";
+import { canDecideApprovals, canRunAgents, canViewApprovals } from "@/lib/permissions";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-sm">{children}</dd>
-    </div>
-  );
-}
-
-function Outcome({ run }: { run: RunDetail }) {
-  const text = run.output?.text?.trim();
-  if (isActiveRun(run.status)) {
-    return (
-      <div className="space-y-2">
-        <Spinner
-          label={
-            run.status === "queued"
-              ? "Waiting for a worker to pick this up"
-              : run.status === "awaiting_approval"
-                ? "Waiting for a person to approve or reject an action"
-                : "The agent is working"
-          }
-        />
-        <p className="text-xs text-muted-foreground">This page updates by itself.</p>
-        {run.status === "queued" && secondsSince(run.created_at) >= 60 && (
-          <Alert variant="info">
-            This run has been waiting for {formatWait(secondsSince(run.created_at))}. The background
-            worker may be stopped or busy. It will start as soon as a worker is free, or you can
-            cancel it and try again.
-          </Alert>
-        )}
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-3">
-      {run.status === "failed" && <Alert variant="error">{run.error ?? "The run failed."}</Alert>}
-      {run.status === "cancelled" && (
-        <Alert variant="info">This run was cancelled before it finished.</Alert>
-      )}
-      {text ? (
-        <div className="space-y-1">
-          {run.status !== "succeeded" && (
-            <p className="text-xs text-muted-foreground">The agent&apos;s last reply:</p>
-          )}
-          <p className="text-sm whitespace-pre-wrap">{text}</p>
-        </div>
-      ) : (
-        run.status === "succeeded" && (
-          <p className="text-sm text-muted-foreground">The agent returned no text.</p>
-        )
-      )}
     </div>
   );
 }
@@ -132,13 +73,6 @@ export function RunDetailPage() {
       },
     );
   }
-  // A deployment's runs keep the version it pins, so there is no model to switch.
-  const maySwitchModel =
-    data.error_code === "model_overloaded" &&
-    data.deployment_id === null &&
-    message !== "" &&
-    mayRun &&
-    canManageAgents(org.role);
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -231,11 +165,11 @@ export function RunDetailPage() {
           <CardTitle>Result</CardTitle>
         </CardHeader>
         <CardContent>
-          <Outcome run={data} />
+          <RunOutcome run={data} />
         </CardContent>
       </Card>
 
-      {maySwitchModel && <SwitchModel orgId={org.id} run={data} />}
+      {canSwitchModel(data, org.role) && <SwitchModel orgId={org.id} run={data} />}
 
       <Card>
         <CardHeader>

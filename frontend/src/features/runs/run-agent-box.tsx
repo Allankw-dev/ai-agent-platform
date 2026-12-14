@@ -1,14 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TextareaField } from "@/components/ui/textarea";
+import { starterById } from "@/features/agents/starters";
 import { useCurrentOrg } from "@/features/orgs/org-context";
-import { useStartRun } from "@/lib/api/queries";
+import { RunHere } from "@/features/runs/run-here";
+import { isActiveRun, useRun, useStartRun } from "@/lib/api/queries";
 import type { AgentStatus } from "@/lib/api/types";
 import { newIdempotencyKey } from "@/lib/format";
 import { canRunAgents } from "@/lib/permissions";
@@ -17,15 +20,10 @@ const MAX_MESSAGE = 20_000;
 
 type Props = { agentId: string; status: AgentStatus; version: number | null };
 
-/** "Run this agent": a message box on the agent's page. Starting a run opens its run page. */
-export function RunAgentBox({ agentId, status, version }: Props) {
+/** Trying an agent on its own page: a message, then the approval and the answer below it. */
+export function RunAgentBox(props: Props) {
   const org = useCurrentOrg();
-  const router = useRouter();
-  const start = useStartRun(org.id, agentId);
-  const [message, setMessage] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  // One key per message: a double click returns the same run instead of starting two.
-  const key = useRef(newIdempotencyKey());
+  const { status } = props;
 
   if (!canRunAgents(org.role)) {
     return (
@@ -41,6 +39,25 @@ export function RunAgentBox({ agentId, status, version }: Props) {
     );
   }
 
+  return <TryIt {...props} />;
+}
+
+function TryIt({ agentId, version }: Props) {
+  const org = useCurrentOrg();
+  const router = useRouter();
+  const params = useSearchParams();
+  const start = useStartRun(org.id, agentId);
+  const [message, setMessage] = useState(() => starterById(params.get("try"))?.example ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [started, setStarted] = useState<string | null>(null);
+  // One key per message: a double click returns the same run instead of starting two.
+  const key = useRef(newIdempotencyKey());
+
+  const latest = useRun(org.id, started ?? params.get("run"));
+  // The address can be edited by hand, so another agent's run is not shown here.
+  const run = latest.data?.agent_id === agentId ? latest.data : undefined;
+  const busy = isActiveRun(run?.status);
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!message.trim()) return setProblem("Write a message for the agent.");
@@ -51,41 +68,72 @@ export function RunAgentBox({ agentId, status, version }: Props) {
       {
         onSuccess: (run) => {
           key.current = newIdempotencyKey();
-          router.push(`/orgs/${org.id}/runs/${run.id}`);
+          setStarted(run.id);
+          // So that reloading the page, or coming back to it, shows this run again.
+          router.replace(`/orgs/${org.id}/agents/${agentId}?run=${run.id}`, { scroll: false });
         },
       },
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Run this agent</CardTitle>
-        <CardDescription>
-          Give it a task. It runs with the current version
-          {version ? ` (version ${version})` : ""} and you can watch each step.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} noValidate className="space-y-3">
-          <TextareaField
-            id="run-message"
-            label="Message"
-            rows={3}
-            value={message}
-            error={problem}
-            hint="For example: What is 16% VAT on KES 12,500, and what is the total?"
-            onChange={(event) => {
-              setMessage(event.target.value);
-              key.current = newIdempotencyKey();
-            }}
-          />
-          <ErrorNotice error={start.error} />
-          <Button type="submit" disabled={start.isPending}>
-            {start.isPending ? "Starting…" : "Run agent"}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Try it</CardTitle>
+          <CardDescription>
+            Give it a task. It runs with the current version
+            {version ? ` (version ${version})` : ""}, and the answer appears below.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-6 md:grid-cols-[3fr_2fr]">
+          <form onSubmit={submit} noValidate className="space-y-3">
+            <TextareaField
+              id="run-message"
+              label="Message"
+              rows={4}
+              value={message}
+              error={problem}
+              onChange={(event) => {
+                setMessage(event.target.value);
+                key.current = newIdempotencyKey();
+              }}
+            />
+            <ErrorNotice error={start.error} />
+            <Button type="submit" disabled={start.isPending || busy}>
+              {start.isPending ? "Starting…" : "Run agent"}
+            </Button>
+            {busy && (
+              <p className="text-xs text-muted-foreground">
+                You can send another message when this run has finished.
+              </p>
+            )}
+          </form>
+          <dl className="space-y-4 text-sm">
+            <div className="space-y-1">
+              <dt className="font-medium">Instructions: its permanent job</dt>
+              <dd className="text-muted-foreground">
+                What it knows and how it works, every time.{" "}
+                <Link
+                  href={`/orgs/${org.id}/agents/${agentId}/edit`}
+                  className="text-accent hover:underline"
+                >
+                  Edit instructions
+                </Link>
+              </dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="font-medium">Message: one task</dt>
+              <dd className="text-muted-foreground">
+                The question or work for this one time. Put today&apos;s question here, not in the
+                instructions.
+              </dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
+      {run && <RunHere key={run.id} orgId={org.id} run={run} role={org.role} />}
+      {started && !run && <ErrorNotice error={latest.error} />}
+    </div>
   );
 }

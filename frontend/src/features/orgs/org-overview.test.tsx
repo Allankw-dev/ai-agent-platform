@@ -40,6 +40,14 @@ beforeEach(() => {
 });
 
 describe("OrgOverview", () => {
+  it("starts with the guide until an agent has answered", async () => {
+    routeApi({
+      "GET /organizations/org-1/setup": { ai_ready: true, agent_id: null, answered: false },
+    });
+    renderOverview("owner");
+    expect(await screen.findByText("Get your first agent working")).toBeInTheDocument();
+  });
+
   it("shows plain members the details and nothing editable", () => {
     renderOverview("member");
     expect(screen.getByText("acme-inc")).toBeInTheDocument();

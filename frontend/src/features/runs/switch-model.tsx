@@ -10,8 +10,17 @@ import { Select } from "@/components/ui/select";
 import { offeredModels, toAgentConfig, valuesFromAgent } from "@/features/agents/agent-form-model";
 import { ConfirmRepeat } from "@/features/runs/confirm-repeat";
 import { useAgent, useConnectionModels, useCreateVersion, useStartRun } from "@/lib/api/queries";
-import type { AgentRead, RunDetail } from "@/lib/api/types";
+import type { AgentRead, OrgRole, RunDetail } from "@/lib/api/types";
 import { newIdempotencyKey } from "@/lib/format";
+import { canManageAgents, canRunAgents } from "@/lib/permissions";
+
+/** A deployment's runs keep the version it pins, so there is no model to switch there. */
+export const canSwitchModel = (run: RunDetail, role: OrgRole) =>
+  run.error_code === "model_overloaded" &&
+  run.deployment_id === null &&
+  Boolean(run.input.message) &&
+  canRunAgents(role) &&
+  canManageAgents(role);
 
 /**
  * After a run failed because its model was overloaded: save the agent with another model, as a new

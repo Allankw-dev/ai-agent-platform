@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { useCurrentOrg } from "@/features/orgs/org-context";
+import { SetupGuide } from "@/features/orgs/setup-guide";
 import { useDeleteOrganization, useRenameOrganization } from "@/lib/api/queries";
 import { canDeleteOrganization, canUpdateOrganization } from "@/lib/permissions";
 import { validateOrganizationName } from "@/lib/validation";
@@ -109,6 +110,7 @@ export function OrgOverview() {
   const org = useCurrentOrg();
   return (
     <div className="max-w-2xl space-y-6">
+      <SetupGuide orgId={org.id} role={org.role} />
       <Card>
         <CardHeader>
           <CardTitle>Details</CardTitle>
