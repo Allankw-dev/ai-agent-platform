@@ -72,6 +72,7 @@ def run_read(run: AgentRun, version_number: int, agent_name: str) -> RunRead:
         input=run.input,
         output=run.output,
         error=run.error,
+        error_code=run.error_code,
         input_tokens=run.input_tokens,
         output_tokens=run.output_tokens,
         cost_usd=float(run.cost_usd),
@@ -152,6 +153,7 @@ async def get_run_detail(session: AsyncSession, ctx: OrgContext, run_id: uuid.UU
     return RunDetail(
         **run_read(run, number, agent_name).model_dump(),
         steps=[step_read(s) for s in steps],
+        may_have_acted=await run_repo.may_have_acted(session, run.id),
         pending_approval=waiting,
     )
 

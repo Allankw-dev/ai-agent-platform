@@ -47,7 +47,7 @@ All under `/api/v1/organizations/{org_id}/integrations`:
 | Call | Does |
 | --- | --- |
 | `GET ""`, `GET /{id}` | List (filter `provider`, paged) or read. Shows `has_credential`, `credential_set_by_name`, `credential_updated_at`. Never the secret. |
-| `POST ""` | `{provider, name, config}`. Names are unique per provider. `provider_not_supported`, `invalid_integration_config` (422), `integration_name_taken` (409). |
+| `POST ""` | `{provider, name, config, secret?}`. A secret is saved in the same transaction: if it cannot be saved, the integration is not added either. Names are unique per provider. `provider_not_supported`, `invalid_integration_config` (422), `integration_name_taken` (409). |
 | `PATCH /{id}` | Change `name`, `status` (`active` or `disabled`) or `config`. |
 | `PUT /{id}/credential` | `{secret}`. Saves or replaces. |
 | `DELETE /{id}/credential` | Removes the secret. |

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.context import OrgContext
 from app.core.errors import ApiError
-from app.engine import connections
+from app.engine import connections, model_catalog
 from app.engine.llm import CONNECT_FIRST, LLMError, platform_key
 from app.models.agents import AgentVersion
 from app.models.enums import AI_CONNECTIONS, IntegrationStatus, LLMProvider
@@ -102,4 +102,5 @@ async def list_models(
     except LLMError as exc:
         raise ApiError(422, "ai_connection_failed", str(exc)) from exc
     usable = [model for model in models if NAME_PATTERN.match(model.id)]  # can be saved in an agent
-    return ConnectionModels(models=[ModelRead.model_validate(model) for model in usable])
+    offered = model_catalog.choices(provider, usable)
+    return ConnectionModels(models=[ModelRead.model_validate(model) for model in offered])

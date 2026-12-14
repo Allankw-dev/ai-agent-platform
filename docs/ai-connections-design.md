@@ -76,7 +76,7 @@ organization enter its own prices can come later.
   not known". Also fixes a known bug: a broken reply from Gemini ends the run as an internal error.
 - **B. Shared client. Built.** OpenRouter, Groq, Mistral, DeepSeek and custom addresses. Not built: the
   server setting for local models. No provider here has had a real run with a real key yet, so the
-  connect form says each is new.
+  connect form says each is new. Gemini has: a real run through a connection worked on 2026-12-14.
 - **C. OpenAI.**
 - **D. Anthropic.**
 

@@ -186,6 +186,8 @@ export type RunRead = {
   input: { message?: string };
   output: { text?: string; iterations?: number } | null;
   error: string | null;
+  /** Why it failed, where a person can do something about it at once. */
+  error_code: "model_overloaded" | null;
   input_tokens: number;
   output_tokens: number;
   /** An estimate. 0 means "not estimated" when tokens were used (no prices configured). */
@@ -226,6 +228,8 @@ export type ApprovalSummary = {
 
 export type RunDetail = RunRead & {
   steps: RunStepRead[];
+  /** It started an approved action that changes something outside: running again may repeat it. */
+  may_have_acted: boolean;
   /** Set while the run waits for a person to approve or reject an action. */
   pending_approval?: ApprovalSummary | null;
 };
@@ -274,7 +278,16 @@ export type AiStatus = {
 };
 
 /** The models an AI connection's key can use. */
-export type ConnectionModels = { models: { id: string; name: string }[] };
+export type ConnectionModels = { models: ModelChoice[] };
+
+/** A model an agent can use. The server sends recommended ones first and previews last. */
+export type ModelChoice = {
+  id: string;
+  name: string;
+  recommended: boolean;
+  /** It may change or be busy without notice. */
+  preview: boolean;
+};
 
 // ---------- approvals ----------
 

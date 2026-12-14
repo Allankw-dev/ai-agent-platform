@@ -221,6 +221,27 @@ async def test_rejecting_tells_the_model_and_runs_nothing(
     )  # the note is recorded on the approval, not copied into the audit log
 
 
+@pytest.mark.parametrize(
+    ("sensitive", "decision", "expected"),
+    [(True, "approve", True), (True, "reject", False), (False, "approve", False)],
+)
+async def test_a_run_says_when_running_it_again_could_repeat_an_action(
+    workspace: Workspace, runtime_maker: Maker, sensitive: bool, decision: str, expected: bool
+) -> None:
+    """Only an approved action that really started and changes something outside counts."""
+    flag = "UPDATE tools SET is_sensitive = :s WHERE key = 'utility.calculate'"
+    workspace.api.execute(flag, s=sensitive)
+    try:
+        llm = one_sum()
+        run_id = await start(workspace, runtime_maker, llm)
+        assert (await workspace.detail(run_id))["may_have_acted"] is False  # still waiting
+        await decide(workspace, (await waiting(workspace, run_id))["id"], decision)
+        await resume(workspace, runtime_maker, llm, run_id)
+        assert (await workspace.detail(run_id))["may_have_acted"] is expected
+    finally:
+        workspace.api.execute(flag, s=False)
+
+
 async def test_a_rejection_without_a_note_is_fine(
     workspace: Workspace, runtime_maker: Maker
 ) -> None:

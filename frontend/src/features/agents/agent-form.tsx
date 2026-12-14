@@ -14,17 +14,18 @@ import { Spinner } from "@/components/ui/spinner";
 import { TextareaField } from "@/components/ui/textarea";
 import {
   LIMITS,
-  MODEL_SUGGESTIONS,
   autoChooseIntegrations,
   integrationIdOf,
   isUsableConnection,
   modelFor,
+  offeredModels,
   providerOf,
   resolveConnection,
   validateAgentForm,
   type AgentFormValues,
   type ToolSelection,
 } from "@/features/agents/agent-form-model";
+import { ModelField } from "@/features/agents/model-field";
 import {
   PROVIDER_LABELS,
   describeSettings,
@@ -377,13 +378,15 @@ export function AgentForm({
     aiStatus.data?.platform_key,
   );
   const provider = providerOf(values, connectionId, integrationItems);
-  const model = modelFor(values, provider);
   const models = useConnectionModels(orgId, connectionId);
-  const listedModels = models.data?.models ?? [];
-  const suggestions =
-    listedModels.length || provider !== "gemini"
-      ? listedModels.map((m) => m.id)
-      : MODEL_SUGGESTIONS;
+  // Until both answers are in, "no connection" may only mean "not known yet".
+  const settling = connectionId === null && (integrations.isPending || aiStatus.isPending);
+  const offered = settling
+    ? []
+    : offeredModels(provider, connectionId, models.data?.models, models.error);
+  // A saved agent keeps its model. A new one follows the list until somebody chooses.
+  const [modelChosen, setModelChosen] = useState(mode === "edit");
+  const model = modelFor(values, provider, offered, modelChosen);
   const [errors, setErrors] = useState<ReturnType<typeof validateAgentForm>>({});
 
   const set = <K extends keyof AgentFormValues>(key: K, value: AgentFormValues[K]) =>
@@ -457,27 +460,17 @@ export function AgentForm({
               problem={errors.connectionId}
               onPick={(next) => set("connectionId", next)}
             />
-            <Field
-              id="agent-model"
-              label="Model"
-              list="agent-model-suggestions"
+            <ModelField
               value={model}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, provider, model: event.target.value }))
-              }
+              models={offered}
+              loading={settling || models.isLoading}
+              problem={models.error?.message}
               error={errors.model}
-              hint={
-                models.error
-                  ? `The models could not be listed: ${models.error.message} You can still type a name.`
-                  : "Pick a suggestion or type any model name. Free models are sometimes overloaded: if runs fail, try another."
-              }
-              autoComplete="off"
+              onChange={(next) => {
+                setModelChosen(true);
+                setValues((current) => ({ ...current, provider, model: next }));
+              }}
             />
-            <datalist id="agent-model-suggestions">
-              {suggestions.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
           </div>
           <TextareaField
             id="agent-instructions"

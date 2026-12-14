@@ -5,6 +5,7 @@ import type {
   IntegrationProvider,
   LLMProvider,
   MemoryConfig,
+  ModelChoice,
   ToolAssignmentInput,
 } from "@/lib/api/types";
 import { isAiProvider, llmProviderOf } from "@/features/integrations/integration-form-model";
@@ -14,15 +15,17 @@ import { isAiProvider, llmProviderOf } from "@/features/integrations/integration
  * Validation mirrors the API's rules to give quick feedback; the API remains the source of truth.
  */
 
-export const DEFAULT_MODEL = "gemini-3-flash-preview";
+/**
+ * Finished Gemini models, for when no connection can say what its key offers: this server's own key,
+ * or a list that failed to load. Keep in step with RECOMMENDED in the API's model_catalog.py.
+ */
+export const MODEL_SUGGESTIONS: ModelChoice[] = [
+  { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite" },
+  { id: "gemini-3.6-flash", name: "Gemini 3.6 Flash" },
+  { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+].map((model) => ({ ...model, recommended: true, preview: false }));
 
-/** Offered as suggestions only: model names change, so any valid name can be typed. */
-export const MODEL_SUGGESTIONS = [
-  "gemini-3-flash-preview",
-  "gemini-flash-lite-latest",
-  "gemini-3.1-flash-lite-preview",
-  "gemini-flash-latest",
-];
+export const DEFAULT_MODEL = MODEL_SUGGESTIONS[0].id;
 
 /** The platform's default ceilings (the API enforces the real ones and explains any refusal). */
 export const LIMITS = {
@@ -107,10 +110,29 @@ export function providerOf(
   return chosen && isAiProvider(chosen.provider) ? llmProviderOf(chosen.provider) : values.provider;
 }
 
-/** The model to show for a provider. One that was typed for another provider does not fit it. */
-export function modelFor(values: AgentFormValues, provider: LLMProvider): string {
-  if (provider === values.provider) return values.model;
-  return provider === "gemini" ? DEFAULT_MODEL : "";
+/** The models to offer: what the connection's key can use, or suggestions where nobody can say. */
+export function offeredModels(
+  provider: LLMProvider,
+  connectionId: string | null,
+  listed: ModelChoice[] | undefined,
+  problem: unknown,
+): ModelChoice[] {
+  if (provider === "gemini" && (!connectionId || problem)) return MODEL_SUGGESTIONS;
+  return listed ?? [];
+}
+
+/**
+ * The model to show. Until somebody chooses one for this provider, it is the first recommended model
+ * that is really offered, or none: a model of another provider does not fit.
+ */
+export function modelFor(
+  values: AgentFormValues,
+  provider: LLMProvider,
+  offered: ModelChoice[],
+  chosen: boolean,
+): string {
+  if (chosen && provider === values.provider) return values.model;
+  return offered.find((model) => model.recommended)?.id ?? "";
 }
 
 /** The integration chosen for a tool, or "" when none is chosen yet. */

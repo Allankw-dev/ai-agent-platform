@@ -9,7 +9,7 @@
 # result and prints it with every step. Creates one new agent each time you run it.
 param(
     [string]$Message = "What is (1200 * 0.16) + 45?",
-    [string]$Model = "gemini-3-flash-preview"
+    [string]$Model = "gemini-3.5-flash-lite"
 )
 
 $ErrorActionPreference = "Stop"

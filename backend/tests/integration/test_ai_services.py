@@ -128,7 +128,7 @@ async def test_the_model_list_leaves_out_what_an_agent_cannot_be_saved_with(
     services.models += [{"id": "bad name"}, {"id": "x" * 101}, {"id": "~also/bad"}]
     connection_id = await connect(workspace, "groq")
     response = await workspace.api.get(DEV, f"{workspace.base}/integrations/{connection_id}/models")
-    assert response.json() == {"models": [{"id": MODEL, "name": "Some Model"}]}
+    assert [(m["id"], m["name"]) for m in response.json()["models"]] == [(MODEL, "Some Model")]
 
 
 async def test_a_connection_only_fits_agents_of_its_own_provider(workspace: Workspace) -> None:

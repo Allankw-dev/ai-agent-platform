@@ -15,6 +15,7 @@ export function run(overrides: Partial<RunRead> = {}): RunRead {
     input: { message: "What is 16% VAT on KES 12,500?" },
     output: { text: "VAT is KES 2,000, so the total is KES 14,500.", iterations: 3 },
     error: null,
+    error_code: null,
     input_tokens: 700,
     output_tokens: 150,
     cost_usd: 0,
@@ -74,5 +75,6 @@ export const STEPS: RunStepRead[] = [
 export const runDetail = (overrides: Partial<RunDetail> = {}): RunDetail => ({
   ...run(),
   steps: STEPS,
+  may_have_acted: false,
   ...overrides,
 });

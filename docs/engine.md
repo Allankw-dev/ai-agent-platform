@@ -154,7 +154,7 @@ A failed model call shows its reason in the run's `error` field and on the faile
 
 | Message | Meaning | What to do |
 | --- | --- | --- |
-| `The model 'x' is overloaded right now (HTTP 503)` | Google has no capacity for that model. Common on free tiers, and it can take about a minute to say so. | Try again later or pick another model. |
+| `The model 'x' is overloaded right now (HTTP 503)` | Google has no capacity for that model. Common on free tiers, and it can take about a minute to say so. | **Try another model** on the run page, or try again later. |
 | `The model 'x' did not answer within N seconds` | The model was too slow (`LLM_TIMEOUT_SECONDS`, default 60). | Same as above. |
 | `The AI provider could not be reached` | The container cannot connect (network, proxy, VPN). | Check Docker's network access. |
 | `... rate limiting requests` | Free-tier per-minute limit (HTTP 429). | Wait a minute. |
@@ -165,6 +165,15 @@ A failed model call shows its reason in the run's `error` field and on the faile
 
 An overloaded or slow model is not retried when its failure already took more than 15 seconds,
 because retrying would only use up the run's time limit.
+
+Those two failures also set `error_code` to `model_overloaded` on the run (empty for every other
+failure). The run page then offers **Try another model**: it saves the agent as a new version with the
+model you pick and sends the same message again. Nothing changes until the button is pressed. It is
+not offered for a deployment's run (a deployment keeps its pinned version), nor when the agent has
+changed since the run.
+
+`GET .../runs/{id}` also carries `may_have_acted`: the run started an approved action of a sensitive
+tool. **Run again** and **Try another model** then ask first, because the action could happen twice.
 
 ## Organization limits and quotas
 

@@ -12,7 +12,7 @@
 # Needs curl.exe, which ships with Windows 10 and 11. Creates one new agent per run.
 param(
     [string]$Message = "What is 7 * 6? Use the calculator tool.",
-    [string]$Model = "gemini-3-flash-preview"
+    [string]$Model = "gemini-3.5-flash-lite"
 )
 
 $ErrorActionPreference = "Stop"

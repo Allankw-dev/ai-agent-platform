@@ -24,7 +24,7 @@ import {
   CALCULATOR,
   HTTP_GET,
 } from "@/test/agents";
-import type { Integration } from "@/lib/api/types";
+import type { Integration, ModelChoice } from "@/lib/api/types";
 import { resetAuth } from "@/test/auth-mock";
 import { renderWithQuery } from "@/test/render";
 
@@ -139,7 +139,7 @@ describe("AgentForm", () => {
     expect(values).toMatchObject({
       name: "Math helper",
       instructions: "You help with maths.",
-      model: "gemini-3-flash-preview",
+      model: "gemini-3.5-flash-lite",
       maxIterations: "4",
       maxToolCalls: "6",
     });
@@ -181,14 +181,10 @@ describe("AgentForm", () => {
     expect(screen.getByText("Use a number from 1 to 100.")).toBeInTheDocument();
   });
 
-  it("suggests models but accepts any valid name", async () => {
-    const { container } = renderForm();
+  it("starts on a finished model but accepts any valid name", async () => {
+    renderForm();
     await screen.findByRole("checkbox", { name: "Calculator" });
-    const options = Array.from(container.querySelectorAll("#agent-model-suggestions option")).map(
-      (o) => o.getAttribute("value"),
-    );
-    expect(options).toContain("gemini-3-flash-preview");
-    expect(options).toContain("gemini-flash-lite-latest");
+    expect(screen.getByLabelText("Model")).toHaveValue("gemini-3.5-flash-lite");
 
     const user = userEvent.setup();
     await fillBasics(user);
@@ -467,11 +463,26 @@ describe("AgentForm", () => {
 describe("choosing the AI provider", () => {
   const INTEGRATIONS = "GET /organizations/org-1/integrations";
   const MODELS = "GET /organizations/org-1/integrations/ai-1/models";
-  const listed = { models: [{ id: "gemini-a", name: "Gemini A" }] };
-  const suggestions = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll("#agent-model-suggestions option")).map((option) =>
-      option.getAttribute("value"),
-    );
+  const model = (id: string, more: Partial<ModelChoice> = {}): ModelChoice => ({
+    id,
+    name: `Name of ${id}`,
+    recommended: false,
+    preview: false,
+    ...more,
+  });
+  const listed = {
+    models: [
+      model("gemini-a", { recommended: true }),
+      model("gemini-b"),
+      model("gemini-c-preview", { preview: true }),
+    ],
+  };
+  const openList = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("button", { name: /Choose from \d+ models?/ }));
+  const offered = () =>
+    within(screen.getByRole("region", { name: "Models" }))
+      .getAllByRole("listitem")
+      .map((item) => item.querySelector("code")?.textContent);
 
   it("offers this server's key and every usable connection", async () => {
     routeApi({
@@ -485,7 +496,7 @@ describe("choosing the AI provider", () => {
       ]),
       [MODELS]: listed,
     });
-    const { container } = renderForm();
+    renderForm();
     const provider = await screen.findByLabelText("AI provider");
     expect(
       within(provider)
@@ -495,8 +506,8 @@ describe("choosing the AI provider", () => {
 
     const user = userEvent.setup();
     await user.selectOptions(provider, "ai-1");
-    // The models offered are the ones that key can really use.
-    await waitFor(() => expect(suggestions(container)).toEqual(["gemini-a"]));
+    // It starts on the recommended model that this key can really use.
+    await waitFor(() => expect(screen.getByLabelText("Model")).toHaveValue("gemini-a"));
     await fillBasics(user);
     await user.click(screen.getByRole("button", { name: "Create agent" }));
     expect(onSubmit.mock.calls[0][0].connectionId).toBe("ai-1");
@@ -581,9 +592,11 @@ describe("choosing the AI provider", () => {
       [INTEGRATIONS]: pageOf([aiConnection()]),
       [MODELS]: apiError(422, "ai_connection_failed", "The AI provider could not be reached."),
     });
-    const { container } = renderForm();
+    renderForm();
     expect(await screen.findByText(/The AI provider could not be reached/)).toBeInTheDocument();
-    expect(suggestions(container)).toContain("gemini-3-flash-preview");
+    expect(screen.getByLabelText("Model")).toHaveValue("gemini-3.5-flash-lite");
+    await openList(userEvent.setup());
+    expect(offered()).toContain("gemini-3.6-flash");
   });
 
   it("starts with an empty model for another provider and sends that provider", async () => {
@@ -591,25 +604,26 @@ describe("choosing the AI provider", () => {
       "GET /tools": CATALOG,
       [AI_STATUS]: PLATFORM_KEY,
       [INTEGRATIONS]: pageOf([aiConnection({ provider: "groq", name: "Our Groq" })]),
-      [MODELS]: { models: [{ id: "llama-x", name: "Llama X" }] },
+      [MODELS]: { models: [model("llama-x")] },
     });
-    const { container } = renderForm();
+    renderForm();
     const user = userEvent.setup();
     const provider = await screen.findByLabelText("AI provider");
-    const model = screen.getByLabelText("Model");
-    expect(model).toHaveValue("gemini-3-flash-preview");
+    const box = screen.getByLabelText("Model");
+    expect(box).toHaveValue("gemini-3.5-flash-lite");
     await user.selectOptions(provider, "ai-1");
-    expect(model).toHaveValue("");
-    await waitFor(() => expect(suggestions(container)).toEqual(["llama-x"]));
+    expect(await screen.findByText(/Choose a model from the list/)).toBeInTheDocument();
+    expect(box).toHaveValue(""); // nothing is recommended, so nothing is picked for the person
     await fillBasics(user);
     await user.click(screen.getByRole("button", { name: "Create agent" }));
     expect(onSubmit).not.toHaveBeenCalled(); // a model must be named first
 
-    await user.type(model, "llama-x");
+    await openList(user);
+    await user.click(screen.getByRole("button", { name: /llama-x/ }));
     await user.selectOptions(provider, "platform");
-    expect(model).toHaveValue("gemini-3-flash-preview");
+    expect(box).toHaveValue("gemini-3.5-flash-lite");
     await user.selectOptions(provider, "ai-1");
-    expect(model).toHaveValue("llama-x"); // switching back loses nothing
+    expect(box).toHaveValue("llama-x"); // switching back loses nothing
     await user.click(screen.getByRole("button", { name: "Create agent" }));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({
       provider: "groq",
@@ -625,8 +639,85 @@ describe("choosing the AI provider", () => {
       [INTEGRATIONS]: pageOf([aiConnection({ provider: "deepseek" })]),
       [MODELS]: apiError(422, "ai_connection_failed", "The AI provider could not be reached."),
     });
-    const { container } = renderForm();
+    renderForm();
     expect(await screen.findByText(/The AI provider could not be reached/)).toBeInTheDocument();
-    expect(suggestions(container)).toEqual([]);
+    expect(screen.getByLabelText("Model")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: /Choose from/ })).not.toBeInTheDocument();
+  });
+
+  describe("the model list", () => {
+    async function open(models: ModelChoice[] = listed.models) {
+      routeApi({
+        "GET /tools": CATALOG,
+        [AI_STATUS]: OWN_KEY,
+        [INTEGRATIONS]: pageOf([aiConnection()]),
+        [MODELS]: { models },
+      });
+      renderForm();
+      const user = userEvent.setup();
+      await screen.findByRole("button", { name: /Choose from/ });
+      await openList(user);
+      return user;
+    }
+
+    it("shows every model whatever is in the box, recommended ones apart", async () => {
+      await open();
+      expect(offered()).toEqual(["gemini-a", "gemini-b", "gemini-c-preview"]);
+      const recommended = screen.getByRole("list", { name: "Recommended" });
+      expect(within(recommended).getAllByRole("listitem")).toHaveLength(1);
+      const others = screen.getByRole("list", { name: "Everything else your key can use" });
+      expect(within(others).getAllByText("Preview")).toHaveLength(1);
+    });
+
+    it("offers nothing until it is known which key the agent uses", async () => {
+      routeApi({
+        "GET /tools": CATALOG,
+        [AI_STATUS]: OWN_KEY,
+        [INTEGRATIONS]: pageOf([aiConnection()]),
+        [MODELS]: listed,
+      });
+      renderForm();
+      expect(screen.queryByRole("button", { name: /Choose from/ })).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Model")).toHaveValue("");
+      expect(screen.getByText("Loading the models your key can use…")).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText("Model")).toHaveValue("gemini-a"));
+    });
+
+    it("finds a model by its id or its name", async () => {
+      const user = await open();
+      await user.type(screen.getByLabelText("Search models"), "NAME OF gemini-b");
+      expect(offered()).toEqual(["gemini-b"]);
+      await user.clear(screen.getByLabelText("Search models"));
+      await user.type(screen.getByLabelText("Search models"), "nothing");
+      expect(screen.getByText(/No model matches “nothing”/)).toBeInTheDocument();
+    });
+
+    it("takes the choice, closes, and warns about a preview", async () => {
+      const user = await open();
+      await user.click(screen.getByRole("button", { name: /gemini-c-preview/ }));
+      expect(screen.getByLabelText("Model")).toHaveValue("gemini-c-preview");
+      expect(screen.queryByRole("region", { name: "Models" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Choose from/ })).toHaveFocus();
+      expect(screen.getByText(/It can change or be busy without notice/)).toBeInTheDocument();
+    });
+
+    it("draws a long list in part and says so", async () => {
+      await open(Array.from({ length: 120 }, (_, i) => model(`m-${i}`)));
+      expect(offered()).toHaveLength(50);
+      expect(screen.getByText(/Showing 50 of 120/)).toBeInTheDocument();
+    });
+  });
+
+  it("does not change the model of an agent that is being edited", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: OWN_KEY,
+      [INTEGRATIONS]: pageOf([aiConnection()]),
+      [MODELS]: listed,
+    });
+    const saved = version(1, { uses_connection: true, connection_id: "ai-1", model: "my-model" });
+    renderForm({ mode: "edit", initial: valuesFromAgent(agent({ current_version: saved })) });
+    await screen.findByRole("button", { name: /Choose from/ });
+    expect(screen.getByLabelText("Model")).toHaveValue("my-model");
   });
 });

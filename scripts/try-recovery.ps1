@@ -11,7 +11,7 @@
 # Needs docker compose on this machine and the `scheduler` service running. Creates one agent.
 param(
     [string]$Message = "Work out 12 * 34, then 56 + 78, then add the two results. Use the calculator tool for each step.",
-    [string]$Model = "gemini-3-flash-preview",
+    [string]$Model = "gemini-3.5-flash-lite",
     [int]$WaitSeconds = 180
 )
 

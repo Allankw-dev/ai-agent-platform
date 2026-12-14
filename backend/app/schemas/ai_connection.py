@@ -6,6 +6,8 @@ class ModelRead(BaseModel):
 
     id: str
     name: str
+    recommended: bool
+    preview: bool  # may change or be busy without notice
 
 
 class ConnectionModels(BaseModel):

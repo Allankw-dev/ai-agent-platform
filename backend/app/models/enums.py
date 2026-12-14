@@ -51,6 +51,12 @@ class RunStatus(enum.StrEnum):
     CANCELLED = "cancelled"
 
 
+class RunErrorCode(enum.StrEnum):
+    """Why a run failed, where there is something a person can do about it at once."""
+
+    MODEL_OVERLOADED = "model_overloaded"  # the provider was too busy: another model may work
+
+
 class RunTrigger(enum.StrEnum):
     MANUAL = "manual"
     TEST = "test"

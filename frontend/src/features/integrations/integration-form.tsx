@@ -19,6 +19,7 @@ import {
   type CreatableProvider,
   type IntegrationFormValues,
 } from "@/features/integrations/integration-form-model";
+import type { Integration } from "@/lib/api/types";
 
 type Props = {
   mode: "create" | "edit";
@@ -29,6 +30,9 @@ type Props = {
   keySaved?: boolean;
   pending: boolean;
   error: unknown;
+  /** The connection that already has this name but no key, so the key can go there instead. */
+  unfinished?: Integration;
+  onFinish?: (integrationId: string, secret: string) => void;
   onSubmit: (values: IntegrationFormValues) => void;
   onCancel: () => void;
 };
@@ -44,6 +48,8 @@ export function IntegrationForm({
   keySaved = false,
   pending,
   error,
+  unfinished,
+  onFinish,
   onSubmit,
   onCancel,
 }: Props) {
@@ -234,6 +240,24 @@ export function IntegrationForm({
       )}
 
       <ErrorNotice error={error} />
+      {unfinished &&
+        onFinish &&
+        unfinished.provider === values.provider &&
+        unfinished.name === values.name.trim() && (
+          <div className="space-y-2">
+            <p className="text-sm">
+              “{unfinished.name}” is in the list below, but it has no key yet.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending || !values.secret.trim()}
+              onClick={() => onFinish(unfinished.id, values.secret.trim())}
+            >
+              Save this key in “{unfinished.name}”
+            </Button>
+          </div>
+        )}
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
           {pending

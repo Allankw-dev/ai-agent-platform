@@ -50,7 +50,7 @@ from app.engine.llm import (
 from app.engine.pricing import cost_micro_usd
 from app.engine.recorder import MAX_TEXT_CHARS, RunRecorder, RunSuperseded, scrub, strip_nul
 from app.engine.retries import allowed_attempts, retry_delay
-from app.models.enums import StepStatus, StepType
+from app.models.enums import RunErrorCode, StepStatus, StepType
 from app.models.runs import RunStep
 from app.tools import get_handler, prepare_arguments
 from app.tools.base import (
@@ -98,6 +98,7 @@ class EngineState(TypedDict, total=False):
     final_text: str
     outcome: str  # an Outcome value once the loop has finished; empty while it is running
     error: str
+    error_code: RunErrorCode | None
     # The tool call waiting for a person: {approval_id, call_id, name, tool_key, step_id}.
     awaiting: dict[str, Any]
     # Set only when resuming: {awaiting, decision, note, arguments}.
@@ -333,7 +334,11 @@ def build_graph(deps: EngineDeps) -> Any:
             except LLMError as exc:
                 mark_failed(llm_span)
                 await recorder.finish_step(step_id, StepStatus.FAILED, error=str(exc))
-                return {"outcome": Outcome.LLM_ERROR.value, "error": str(exc)}
+                return {
+                    "outcome": Outcome.LLM_ERROR.value,
+                    "error": str(exc),
+                    "error_code": exc.code,
+                }
             set_attributes(
                 llm_span,
                 {
