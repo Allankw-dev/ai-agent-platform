@@ -1,7 +1,7 @@
 # CLAUDE.md: project guide
 
 ## What this is
-Multi-tenant AI Agent Automation SaaS. Agents run on an LLM provider with tool use (Gemini first, provider-agnostic
+**Ackgate** ("AI agents that ask before they act"): a multi-tenant AI agent automation SaaS. Agents run on an LLM provider with tool use (Gemini first, provider-agnostic
 engine), orchestrated by LangGraph, executed by Celery workers, stored in Postgres (Supabase). See `docs/architecture.md`
 and `docs/er-diagram.md`.
 
@@ -42,6 +42,9 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
   (Cache Components); `next build` fails otherwise.
 
 ## Conventions
+- The product is **Ackgate** everywhere people see a name. The database `agentplatform`, the Sentry service
+  names and the `agent-platform/run/...` string in `engine/graph.py` keep the old name on purpose: the
+  first holds existing data, the last feeds idempotency keys.
 - Python 3.12, Ruff, strict mypy, pytest. TypeScript strict, ESLint, Prettier, Vitest, Playwright.
 - No logic in `main.py`. Routers -> services -> repositories.
 - Never trust model-generated tool arguments; validate against the tool schema.

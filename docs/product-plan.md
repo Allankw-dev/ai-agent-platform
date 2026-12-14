@@ -64,7 +64,7 @@ Public beta comes **before** billing: people have to find it useful before a pri
    record of actions and approvals. Templates use only tools that exist: for example a daily Slack
    summary, an API or website check that reports to Slack, and a reply drafter. Approval pages must
    work well on a phone.
-4. **Open release and public beta.** Name and domain, licence files, contribution agreement,
+4. **Open release and public beta.** Domain, licence files, contribution agreement,
    self-hosting guide, production deployment, backup and restore test, privacy policy and terms,
    and a public page for each template so people can find it through search.
 5. **Plans and billing** (below).
@@ -124,4 +124,5 @@ The last one decides whether to spend more on reach.
 
 ## Left for the owner
 
-The product name, final prices, who signs legal documents, and when to announce.
+Final prices, who signs legal documents, and when to announce. The name is **Ackgate** (chosen
+2026-12-14). Still to do before announcing it: a trademark search, and buying a domain.

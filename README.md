@@ -1,4 +1,6 @@
-# AI Agent Platform
+# Ackgate
+
+**AI agents that ask before they act.**
 
 A multi-tenant SaaS where businesses create AI agents that do real work (send Slack messages, call
 HTTP APIs) through controlled integrations, with humans approving anything sensitive.

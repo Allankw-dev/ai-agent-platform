@@ -11,7 +11,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           >
             A
           </span>
-          Agent Platform
+          Ackgate
         </Link>
       </header>
       <main className="grid flex-1 place-items-center px-6 pb-16">{children}</main>

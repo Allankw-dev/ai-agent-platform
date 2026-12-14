@@ -8,7 +8,7 @@ test("landing page loads and navigates to the status page", async ({ page }) => 
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { level: 1, name: /AI agents that do real work/ }),
+    page.getByRole("heading", { level: 1, name: /AI agents that ask before they act/ }),
   ).toBeVisible();
 
   await page
