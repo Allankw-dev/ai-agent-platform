@@ -123,6 +123,8 @@ class RunStep(UUIDPrimaryKeyMixin, TenantMixin, Base):
     # per run, so a call starts at most once however often a task is delivered, and a finished call
     # is replayed from its recorded result instead of being run again. Null for model calls.
     call_key: Mapped[str | None] = mapped_column(String(40))
+    # How often the tool was tried within this step (see engine/retries.py).
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("1"))
 
     __table_args__ = (
         tenant_fk("run_id", "agent_runs", ondelete="CASCADE"),

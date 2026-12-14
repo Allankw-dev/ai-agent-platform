@@ -49,10 +49,17 @@ from app.engine.llm import (
 )
 from app.engine.pricing import cost_micro_usd
 from app.engine.recorder import MAX_TEXT_CHARS, RunRecorder, RunSuperseded, scrub, strip_nul
+from app.engine.retries import allowed_attempts, retry_delay
 from app.models.enums import StepStatus, StepType
 from app.models.runs import RunStep
 from app.tools import get_handler, prepare_arguments
-from app.tools.base import ToolContext, ToolDefinition, ToolError, validate_arguments
+from app.tools.base import (
+    ToolContext,
+    ToolDefinition,
+    ToolError,
+    TransientToolError,
+    validate_arguments,
+)
 
 log = structlog.get_logger()
 
@@ -404,37 +411,60 @@ def build_graph(deps: EngineDeps) -> Any:
         step: Any,
         call_key: str | None = None,
     ) -> ToolOutcome:
-        """Run a validated tool call, record its result, and turn every failure into a message."""
-        try:
-            async with asyncio.timeout(tool.timeout_seconds):
-                context = replace(
-                    deps.context,
-                    tool_config=tool.config or {},
-                    idempotency_key=idempotency_key(deps.context.run_id, call_key),
-                )
-                with span(
-                    "tool.call",
-                    {
-                        "run.id": str(deps.context.run_id),
-                        "tool.key": tool.key,
-                        "tool.call_key": call_key,
-                    },
-                ):
-                    result = await handler(validated, context)
-        except TimeoutError:
-            message = f"The tool timed out after {tool.timeout_seconds} seconds."
-            await recorder.finish_step(step, StepStatus.FAILED, error=message)
+        """Run a validated tool call, record its result, and turn every failure into a message.
+
+        A temporary failure may be tried again (see engine/retries.py). All attempts belong to one
+        step and count as one tool call; the model only sees how it ended.
+        """
+        allowed = allowed_attempts(tool)
+        attempt = 1
+        while True:
+            retry_after: float | None = None
+            try:
+                async with asyncio.timeout(tool.timeout_seconds):
+                    context = replace(
+                        deps.context,
+                        tool_config=tool.config or {},
+                        idempotency_key=idempotency_key(deps.context.run_id, call_key),
+                        may_retry=attempt < allowed,
+                    )
+                    with span(
+                        "tool.call",
+                        {
+                            "run.id": str(deps.context.run_id),
+                            "tool.key": tool.key,
+                            "tool.call_key": call_key,
+                            "tool.attempt": attempt,
+                        },
+                    ):
+                        result = await handler(validated, context)
+                break
+            except TimeoutError:
+                message = f"The tool timed out after {tool.timeout_seconds} seconds."
+                temporary = True
+            except TransientToolError as exc:
+                message, temporary, retry_after = str(exc), True, exc.retry_after
+            except ToolError as exc:
+                message, temporary = str(exc), False
+            except Exception:
+                # Never show internals to the model or the user; the details go to the logs.
+                log.exception("engine.tool_crashed", tool=tool.key)
+                message, temporary = "The tool failed unexpectedly.", False
+
+            if temporary and attempt < allowed:
+                log.info("engine.tool_retry", tool=tool.key, failed_attempts=attempt)
+                await asyncio.sleep(retry_delay(attempt, retry_after))
+                # The run may have been cancelled (or taken over) during the attempt or the wait.
+                if not await recorder.is_cancelled():
+                    attempt += 1
+                    continue
+            if temporary and attempt > 1:
+                message = f"{message} Tried {attempt} times."
+            await recorder.finish_step(step, StepStatus.FAILED, error=message, attempts=attempt)
             return ToolOutcome(message, True)
-        except ToolError as exc:
-            await recorder.finish_step(step, StepStatus.FAILED, error=str(exc))
-            return ToolOutcome(str(exc), True)
-        except Exception:
-            # Never show internals to the model or the user; the details go to the logs.
-            log.exception("engine.tool_crashed", tool=tool.key)
-            message = "The tool failed unexpectedly."
-            await recorder.finish_step(step, StepStatus.FAILED, error=message)
-            return ToolOutcome(message, True)
-        await recorder.finish_step(step, StepStatus.SUCCEEDED, output=scrub(result))
+        await recorder.finish_step(
+            step, StepStatus.SUCCEEDED, output=scrub(result), attempts=attempt
+        )
         return ToolOutcome(_tool_result_text(result), False)
 
     async def check_arguments(

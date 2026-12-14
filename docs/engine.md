@@ -229,6 +229,18 @@ themselves). Services that honour it, such as most payment APIs, recognise a rep
 platform still does not repeat an approved action that had started: the key is a second line of
 defence, and the way a later phase can allow retrying where a service guarantees it.
 
+**Trying a read-only tool again.** A tool that needs no approval can be given 2 or 3 attempts per
+call (`agent_tools.max_attempts`, default 1, set on the agent's form). Only temporary failures are
+tried again: a time-out, a lost connection, and for `http.get` a 429 or 5xx answer. A tool says so
+by raising `TransientToolError`; a plain `ToolError` or a crash is never repeated.
+
+- The wait is about 1 second, then about 2, varied at random. A `Retry-After` of up to 10 seconds is
+  respected; if the server asks for longer, its answer goes to the model without another try.
+- All attempts belong to one step (`run_steps.attempts`) and count as one tool call. Waiting counts
+  toward the run's time limit. A run cancelled in between does not try again.
+- **A tool that needs approval is never tried again.** Saving refuses it (`tool_cannot_retry`), the
+  database has a check for it (`retry_only_without_approval`), and the engine ignores the setting.
+
 **Known limits.** A model call that was in flight when its worker died is paid for by the provider
 but not recorded, so a recovered run can cost up to one call more than shown. Recovery needs
 `celery beat` (the `scheduler` service) and Redis for *finding* runs quickly; without them runs are

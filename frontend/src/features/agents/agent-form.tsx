@@ -151,6 +151,7 @@ function ToolPicker({
                     {
                       toolKey: tool.key,
                       requiresApproval: tool.is_sensitive,
+                      maxAttempts: 1,
                       config: {},
                       provider: tool.provider,
                     },
@@ -215,6 +216,35 @@ function ToolPicker({
                   </span>
                 )}
               </label>
+            )}
+            {choice && tool.provider && !approvalRequired && (
+              <div className="ml-7 space-y-1">
+                <label htmlFor={`tool-${tool.key}-tries`} className="text-sm">
+                  If {tool.name} fails for a temporary reason
+                </label>
+                <Select
+                  id={`tool-${tool.key}-tries`}
+                  value={String(choice.maxAttempts)}
+                  aria-describedby={`tool-${tool.key}-tries-hint`}
+                  onChange={(event) =>
+                    onChange(
+                      selected.map((entry) =>
+                        entry.toolKey === tool.key
+                          ? { ...entry, maxAttempts: Number(event.target.value) }
+                          : entry,
+                      ),
+                    )
+                  }
+                >
+                  <option value="1">Don&apos;t try again</option>
+                  <option value="2">Try up to 2 times</option>
+                  <option value="3">Try up to 3 times</option>
+                </Select>
+                <p id={`tool-${tool.key}-tries-hint`} className="text-xs text-muted-foreground">
+                  For example, when the server is busy or does not answer. This tool only reads, so
+                  trying again changes nothing.
+                </p>
+              </div>
             )}
           </li>
         );

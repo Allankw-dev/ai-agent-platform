@@ -104,6 +104,7 @@ def step_read(step: RunStep) -> RunStepRead:
         error=step.error,
         input_tokens=step.input_tokens,
         output_tokens=step.output_tokens,
+        attempts=step.attempts,
         started_at=step.started_at,
         finished_at=step.finished_at,
     )

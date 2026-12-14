@@ -279,6 +279,7 @@ async def _execute(
                     timeout_seconds=tool.timeout_seconds,
                     requires_approval=assignment.requires_approval,
                     config=assignment.config,
+                    max_attempts=assignment.max_attempts,
                 )
                 for assignment, tool in assignments
             ]

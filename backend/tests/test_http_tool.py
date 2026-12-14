@@ -6,12 +6,19 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+import httpcore
 import pytest
 
 from app.models.enums import IntegrationProvider
 from app.tools import get_handler
 from app.tools import http as http_tools
-from app.tools.base import ResolvedIntegration, ToolContext, ToolError, validate_arguments
+from app.tools.base import (
+    ResolvedIntegration,
+    ToolContext,
+    ToolError,
+    TransientToolError,
+    validate_arguments,
+)
 from app.tools.http import HttpFetcher
 from app.tools.netsafety import SafeNetworkBackend
 from tests.tls_server import LocalHttpsServer, Reply, Seen
@@ -94,6 +101,7 @@ def use(server: LocalHttpsServer, monkeypatch: pytest.MonkeyPatch) -> Any:
         cfg: dict[str, Any] | None = None,
         secret: str | None = SECRET,
         idempotency_key: str | None = None,
+        may_retry: bool = False,
     ) -> dict[str, Any]:
         access = FakeAccess(cfg if cfg is not None else config(), secret)
         context = ToolContext(
@@ -103,6 +111,7 @@ def use(server: LocalHttpsServer, monkeypatch: pytest.MonkeyPatch) -> Any:
             integrations=access,
             tool_config={"integration_id": str(INTEGRATION_ID)},
             idempotency_key=idempotency_key,
+            may_retry=may_retry,
         )
         handler = get_handler(key)
         assert handler is not None
@@ -601,7 +610,7 @@ async def test_a_slow_server_times_out(
 ) -> None:
     monkeypatch.setattr(http_tools, "TIMEOUT_SECONDS", 0.4)
     server.on("/slow", Reply(body="{}", delay=5))
-    with pytest.raises(ToolError, match="took longer than"):
+    with pytest.raises(TransientToolError, match="took longer than"):
         await use("http.get", get("/slow"))
 
 
@@ -628,8 +637,9 @@ async def test_an_untrusted_certificate_is_refused(
         integrations=FakeAccess(config()),
         tool_config={"integration_id": str(INTEGRATION_ID)},
     )
-    with pytest.raises(ToolError, match="certificate"):
+    with pytest.raises(ToolError, match="certificate") as caught:
         await handler(get(), context)
+    assert not isinstance(caught.value, TransientToolError)
     assert server.seen == []  # the handshake failed, so no request was ever sent
 
 
@@ -638,12 +648,13 @@ async def test_a_certificate_for_another_name_is_refused(
 ) -> None:
     """The name in the URL must match the certificate, whatever address we connected to."""
     # The test certificate does not cover this name, though the integration allows it.
-    with pytest.raises(ToolError, match="certificate"):
+    with pytest.raises(ToolError, match="certificate") as caught:
         await use(
             "http.get",
             {"url": "https://unlisted.example.org/data"},
             cfg=config(allowed_hosts=["unlisted.example.org"]),
         )
+    assert not isinstance(caught.value, TransientToolError)
     assert server.seen == []
 
 
@@ -665,7 +676,7 @@ async def test_an_unreachable_server_is_reported_plainly(
         integrations=FakeAccess(config()),
         tool_config={"integration_id": str(INTEGRATION_ID)},
     )
-    with pytest.raises(ToolError, match="Could not connect"):
+    with pytest.raises(TransientToolError, match="Could not connect"):
         await handler(get(), context)
 
 
@@ -675,6 +686,76 @@ async def test_without_integration_access_the_tool_says_so() -> None:
     context = ToolContext(org_id=uuid.uuid4(), agent_id=uuid.uuid4(), run_id=uuid.uuid4())
     with pytest.raises(ToolError, match="not connected to an integration"):
         await handler(get(), context)
+
+
+# ---------- which failures are worth trying again ----------
+
+
+@pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+async def test_a_busy_or_broken_server_is_worth_another_try(
+    use: Any, server: LocalHttpsServer, status: int
+) -> None:
+    server.on("/data", Reply(status=status, body='{"detail": "later"}'))
+    with pytest.raises(TransientToolError, match=f"answered {status}"):
+        await use("http.get", get(), may_retry=True)
+    # With no attempts left, the model gets the server's whole answer, as it always has.
+    result = await use("http.get", get())
+    assert result["status"] == status and "later" in result["body"]
+
+
+@pytest.mark.parametrize("status", [200, 400, 401, 403, 404, 410, 422])
+async def test_an_answer_that_would_not_change_is_not(
+    use: Any, server: LocalHttpsServer, status: int
+) -> None:
+    server.on("/data", Reply(status=status, body="{}"))
+    assert (await use("http.get", get(), may_retry=True))["status"] == status
+
+
+async def test_the_servers_own_waiting_time_is_passed_on(
+    use: Any, server: LocalHttpsServer
+) -> None:
+    server.on("/data", Reply(status=429, headers={"Retry-After": "4"}))
+    with pytest.raises(TransientToolError) as caught:
+        await use("http.get", get(), may_retry=True)
+    assert caught.value.retry_after == 4.0
+
+
+@pytest.mark.parametrize(
+    "asked", ["3600", "99999999999999999999999", "Fri, 01 Jan 2100 00:00:00 GMT"]
+)
+async def test_a_server_asking_for_a_long_wait_is_not_bothered_again(
+    use: Any, server: LocalHttpsServer, asked: str
+) -> None:
+    server.on("/data", Reply(status=429, headers={"Retry-After": asked}))
+    result = await use("http.get", get(), may_retry=True)
+    assert result["status"] == 429 and result["retry_after"] == asked
+
+
+@pytest.mark.parametrize("asked", ["soon", "-5", "Fri, 01 Jan 2010 00:00:00 GMT"])
+async def test_a_waiting_time_that_makes_no_sense_is_ignored(
+    use: Any, server: LocalHttpsServer, asked: str
+) -> None:
+    server.on("/data", Reply(status=503, headers={"Retry-After": asked}))
+    with pytest.raises(TransientToolError) as caught:
+        await use("http.get", get(), may_retry=True)
+    assert caught.value.retry_after is None
+
+
+async def test_a_connection_the_server_drops_is_worth_another_try(
+    use: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def dropped(*args: Any) -> None:
+        raise httpcore.RemoteProtocolError("Server disconnected without sending a response.")
+
+    monkeypatch.setattr(HttpFetcher, "_once", dropped)
+    with pytest.raises(TransientToolError, match="closed the connection"):
+        await use("http.get", get())
+
+
+async def test_a_write_never_asks_to_be_repeated(use: Any, server: LocalHttpsServer) -> None:
+    server.on("/items", Reply(status=503, body="{}"))
+    result = await use("http.request", post(), may_retry=True)
+    assert result["status"] == 503
 
 
 # ---------- the real address check is on by default ----------
@@ -723,8 +804,9 @@ async def test_an_allowed_host_that_points_inside_is_still_refused(
         integrations=FakeAccess(config()),
         tool_config={"integration_id": str(INTEGRATION_ID)},
     )
-    with pytest.raises(ToolError, match="public internet address"):
+    with pytest.raises(ToolError, match="public internet address") as caught:
         await handler(get(), context)
+    assert not isinstance(caught.value, TransientToolError)
     assert server.seen == []
 
 
@@ -747,5 +829,6 @@ async def test_a_host_that_does_not_resolve_is_reported(
         integrations=FakeAccess(config()),
         tool_config={"integration_id": str(INTEGRATION_ID)},
     )
-    with pytest.raises(ToolError, match="could not be found"):
+    with pytest.raises(ToolError, match="could not be found") as caught:
         await handler(get(), context)
+    assert not isinstance(caught.value, TransientToolError)

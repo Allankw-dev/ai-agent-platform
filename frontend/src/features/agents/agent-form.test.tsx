@@ -135,8 +135,20 @@ describe("AgentForm", () => {
       maxToolCalls: "6",
     });
     expect(values.tools).toEqual([
-      { toolKey: "utility.calculate", requiresApproval: true, config: {}, provider: null },
-      { toolKey: "slack.send_message", requiresApproval: true, config: {}, provider: null },
+      {
+        toolKey: "utility.calculate",
+        requiresApproval: true,
+        maxAttempts: 1,
+        config: {},
+        provider: null,
+      },
+      {
+        toolKey: "slack.send_message",
+        requiresApproval: true,
+        maxAttempts: 1,
+        config: {},
+        provider: null,
+      },
     ]);
   });
 
@@ -217,6 +229,7 @@ describe("AgentForm", () => {
             provider: null,
             is_sensitive: false,
             requires_approval: true,
+            max_attempts: 1,
             config: {},
           },
         ],
@@ -318,10 +331,35 @@ describe("AgentForm", () => {
         {
           toolKey: "http.get",
           requiresApproval: false,
+          maxAttempts: 1,
           config: { integration_id: "int-1" },
           provider: "http",
         },
       ]);
+    });
+
+    it("lets a tool that only reads be tried again, and remembers the choice", async () => {
+      withIntegrations([stored({})]);
+      const user = userEvent.setup();
+      renderForm();
+      await user.click(await screen.findByRole("checkbox", { name: "HTTP GET" }));
+      const tries = screen.getByLabelText("If HTTP GET fails for a temporary reason");
+      expect(tries).toHaveValue("1");
+      await user.selectOptions(tries, "Try up to 3 times");
+      await fillBasics(user);
+      await user.click(screen.getByRole("button", { name: "Create agent" }));
+      expect(onSubmit.mock.calls[0]?.[0].tools[0]?.maxAttempts).toBe(3);
+    });
+
+    it("offers no tries for a tool that needs approval or never leaves the platform", async () => {
+      withIntegrations([stored({})]);
+      const user = userEvent.setup();
+      renderForm();
+      await user.click(await screen.findByRole("checkbox", { name: "HTTP GET" }));
+      expect(screen.getByLabelText(/fails for a temporary reason/)).toBeInTheDocument();
+      await user.click(screen.getByRole("checkbox", { name: "Require approval for HTTP GET" }));
+      await user.click(screen.getByRole("checkbox", { name: "Calculator" }));
+      expect(screen.queryByLabelText(/fails for a temporary reason/)).not.toBeInTheDocument();
     });
 
     it("blocks saving until an integration is chosen when there are several", async () => {
@@ -370,6 +408,7 @@ describe("AgentForm", () => {
               provider: "http",
               is_sensitive: false,
               requires_approval: false,
+              max_attempts: 1,
               config: { integration_id: "int-1" },
             },
           ],

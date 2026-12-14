@@ -30,6 +30,19 @@ class ToolError(Exception):
     """A failure whose message is safe to show to the model (and to the run's audience)."""
 
 
+class TransientToolError(ToolError):
+    """A failure that may well pass by itself: a timeout, a lost connection, a busy server.
+
+    The engine may try the call again, but only for a tool that needs no approval and only as
+    often as the agent allows. Raise a plain ToolError for anything that would only fail again.
+    """
+
+    def __init__(self, message: str, *, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        # Seconds the other side asked us to wait, if it said.
+        self.retry_after = retry_after
+
+
 class ToolArgumentsError(ToolError):
     """The model's arguments do not match the tool's schema."""
 
@@ -78,6 +91,9 @@ class ToolContext:
     # (it is derived from the run and the call, not from the attempt). Tools that change something
     # elsewhere should hand it to the service they call, so that service can recognise a repeat.
     idempotency_key: str | None = None
+    # Whether the engine will try again if this call raises TransientToolError. On the last (or
+    # only) attempt it is False, so a tool can return the answer it got instead of an error.
+    may_retry: bool = False
 
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], Awaitable[dict[str, Any]]]
@@ -95,6 +111,8 @@ class ToolDefinition:
     timeout_seconds: int
     requires_approval: bool = False
     config: dict[str, Any] | None = None
+    # How often a call may be attempted in all (see engine/retries.py for who is allowed more).
+    max_attempts: int = 1
 
     @property
     def llm_name(self) -> str:

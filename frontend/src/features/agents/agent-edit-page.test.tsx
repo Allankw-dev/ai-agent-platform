@@ -31,6 +31,7 @@ const saved = agent({
         provider: null,
         is_sensitive: false,
         requires_approval: false,
+        max_attempts: 1,
         config: { precision: 2 },
       },
     ],
@@ -99,7 +100,12 @@ describe("AgentEditPage", () => {
           model_params: { max_output_tokens: 512 },
           // Per-tool settings the form does not edit are carried over, not lost.
           tools: [
-            { tool_key: "utility.calculate", requires_approval: false, config: { precision: 2 } },
+            {
+              tool_key: "utility.calculate",
+              requires_approval: false,
+              max_attempts: 1,
+              config: { precision: 2 },
+            },
           ],
         },
       },

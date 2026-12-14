@@ -74,6 +74,9 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
   Anything that changes something outside must need approval (be `is_sensitive`), so it is never
   retried. Every tool call has a call key (`run_steps.call_key`, unique per run); a tool that talks
   to another service passes `ToolContext.idempotency_key` on so a repeat can be recognised.
+- A failed tool call is tried again only if the tool raised `TransientToolError` (or timed out), needs no
+  approval, and its agent allows it (`max_attempts`). Raise it only for failures that can pass by
+  themselves. Never widen this to tools that need approval: a database check refuses it too.
 - Every write a worker makes goes through `RunRecorder`, which checks the worker's attempt number
   first (`RunSuperseded` means another worker took the run over: stop quietly, write nothing).
   Never write to a running run from the engine by another path.
@@ -100,6 +103,6 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - [ ] Phase 6: Deployments, triggers, evaluations and remainders. Design in `docs/phase6-design.md`
       (proposed, built step by step, one pull request each). [x] 6A deployments (built, awaiting
       acceptance), [x] 6B API keys (built, awaiting acceptance), [x] 6C schedules (built, awaiting
-      acceptance), [ ] 6D webhooks and approval alerts with the separate approver (built, awaiting acceptance),
-      retries not started,
+      acceptance), [x] 6D webhooks, approval alerts with the separate approver, and retries of
+      read-only tools (built, awaiting acceptance),
       [ ] 6E evaluations, [ ] 6F monitoring, [ ] 6G conversations, [ ] 6H providers

@@ -43,6 +43,9 @@ export function ConfigSummary({ version }: { version: VersionRead }) {
                 {(tool.is_sensitive || tool.requires_approval) && (
                   <Badge variant="muted">Needs approval</Badge>
                 )}
+                {tool.max_attempts > 1 && (
+                  <Badge variant="muted">Up to {tool.max_attempts} tries</Badge>
+                )}
               </li>
             ))}
           </ul>

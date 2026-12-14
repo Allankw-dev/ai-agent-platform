@@ -119,11 +119,18 @@ class AgentTool(UUIDPrimaryKeyMixin, TenantMixin, Base):
     agent_version_id: Mapped[uuid.UUID] = mapped_column(index=True)
     tool_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tools.id"), index=True)
     requires_approval: Mapped[bool] = mapped_column(server_default=text("false"))
+    # How often one call may be attempted when it fails for a temporary reason (1: no retries).
+    max_attempts: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     config: Mapped[dict[str, Any]] = json_object()
 
     __table_args__ = (
         tenant_fk("agent_version_id", "agent_versions", ondelete="CASCADE"),
         UniqueConstraint(
             "agent_version_id", "tool_id", name="uq_agent_tools_agent_version_id_tool_id"
+        ),
+        CheckConstraint("max_attempts BETWEEN 1 AND 3", name="max_attempts_range"),
+        # An action a person approves runs at most once, so it can never be set to repeat itself.
+        CheckConstraint(
+            "max_attempts = 1 OR NOT requires_approval", name="retry_only_without_approval"
         ),
     )

@@ -39,6 +39,7 @@ export function step(sequence: number, overrides: Partial<RunStepRead> = {}): Ru
     error: null,
     input_tokens: 0,
     output_tokens: 0,
+    attempts: 1,
     started_at: "2026-11-13T09:00:01Z",
     finished_at: "2026-11-13T09:00:02Z",
     ...overrides,

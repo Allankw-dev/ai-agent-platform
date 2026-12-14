@@ -40,6 +40,7 @@ const v2 = version(2, {
       provider: null,
       is_sensitive: false,
       requires_approval: true,
+      max_attempts: 1,
       config: {},
     },
   ],
@@ -63,6 +64,13 @@ beforeEach(() => {
 });
 
 describe("AgentDetailPage", () => {
+  it("shows which tools may be tried again", async () => {
+    const tool = { ...v2.tools[0]!, requires_approval: false, max_attempts: 3 };
+    routes({}, agent({ current_version: { ...v2, tools: [tool] } }));
+    renderPage("owner");
+    expect(await screen.findByText("Up to 3 tries")).toBeInTheDocument();
+  });
+
   it("shows the agent and its current configuration", async () => {
     routes({}, agent({ current_version: v2 }));
     renderPage("owner");

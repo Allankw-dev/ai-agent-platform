@@ -79,6 +79,7 @@ export type ToolAssignmentRead = {
   provider: IntegrationProvider | null;
   is_sensitive: boolean;
   requires_approval: boolean;
+  max_attempts: number;
   config: Record<string, unknown>;
 };
 
@@ -119,6 +120,8 @@ export type AgentRead = Omit<AgentListItem, "current_version"> & {
 export type ToolAssignmentInput = {
   tool_key: string;
   requires_approval: boolean;
+  /** How often one call may be attempted if it fails for a temporary reason (1: no retries). */
+  max_attempts: number;
   config: Record<string, unknown>;
 };
 
@@ -199,6 +202,8 @@ export type RunStepRead = {
   error: string | null;
   input_tokens: number;
   output_tokens: number;
+  /** How often the tool was tried within this step. */
+  attempts: number;
   started_at: string;
   finished_at: string | null;
 };

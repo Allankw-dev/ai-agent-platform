@@ -107,8 +107,13 @@ describe("toAgentConfig", () => {
         costBudget: "0.25",
         maxOutputTokens: "2048",
         tools: [
-          { toolKey: "utility.calculate", requiresApproval: false, config: {} },
-          { toolKey: "slack.send_message", requiresApproval: true, config: { channel: "#ops" } },
+          { toolKey: "utility.calculate", requiresApproval: false, maxAttempts: 1, config: {} },
+          {
+            toolKey: "slack.send_message",
+            requiresApproval: true,
+            maxAttempts: 1,
+            config: { channel: "#ops" },
+          },
         ],
       }),
     );
@@ -127,10 +132,26 @@ describe("toAgentConfig", () => {
         cost_budget_usd: 0.25,
       },
       tools: [
-        { tool_key: "utility.calculate", requires_approval: false, config: {} },
-        { tool_key: "slack.send_message", requires_approval: true, config: { channel: "#ops" } },
+        { tool_key: "utility.calculate", requires_approval: false, max_attempts: 1, config: {} },
+        {
+          tool_key: "slack.send_message",
+          requires_approval: true,
+          max_attempts: 1,
+          config: { channel: "#ops" },
+        },
       ],
     });
+  });
+
+  it("sends the chosen number of tries, but never for a tool that needs approval", () => {
+    const tries = (requiresApproval: boolean) =>
+      toAgentConfig(
+        valid({
+          tools: [{ toolKey: "http.get", requiresApproval, maxAttempts: 3, config: {} }],
+        }),
+      ).tools[0]?.max_attempts;
+    expect(tries(false)).toBe(3);
+    expect(tries(true)).toBe(1);
   });
 
   it("sends nulls for the optional limits when they are empty", () => {
@@ -161,6 +182,7 @@ describe("valuesFromAgent", () => {
             provider: null,
             is_sensitive: false,
             requires_approval: true,
+            max_attempts: 1,
             config: { precision: 2 },
           },
         ],
@@ -198,8 +220,8 @@ describe("sameConfig", () => {
     const a = toAgentConfig(
       valid({
         tools: [
-          { toolKey: "b.tool", requiresApproval: false, config: {} },
-          { toolKey: "a.tool", requiresApproval: false, config: {} },
+          { toolKey: "b.tool", requiresApproval: false, maxAttempts: 1, config: {} },
+          { toolKey: "a.tool", requiresApproval: false, maxAttempts: 1, config: {} },
         ],
       }),
     );
@@ -217,6 +239,7 @@ describe("tools that need an integration", () => {
   const needs = (config: Record<string, unknown> = {}) => ({
     toolKey: "http.get",
     requiresApproval: false,
+    maxAttempts: 1,
     config,
     provider: "http" as const,
   });
@@ -233,12 +256,22 @@ describe("tools that need an integration", () => {
     const values = valid({ tools: [needs({ integration_id: "int-1" })] });
     expect(validateAgentForm(values, "create").tools).toBeUndefined();
     expect(toAgentConfig(values).tools).toEqual([
-      { tool_key: "http.get", requires_approval: false, config: { integration_id: "int-1" } },
+      {
+        tool_key: "http.get",
+        requires_approval: false,
+        max_attempts: 1,
+        config: { integration_id: "int-1" },
+      },
     ]);
   });
 
   it("does not ask for an integration for tools that need none", () => {
-    const plain = { toolKey: "utility.calculate", requiresApproval: false, config: {} };
+    const plain = {
+      toolKey: "utility.calculate",
+      requiresApproval: false,
+      maxAttempts: 1,
+      config: {},
+    };
     expect(validateAgentForm(valid({ tools: [plain] }), "create").tools).toBeUndefined();
     expect(
       validateAgentForm(valid({ tools: [{ ...plain, provider: null }] }), "create").tools,
@@ -256,6 +289,7 @@ describe("tools that need an integration", () => {
             provider: "http",
             is_sensitive: false,
             requires_approval: false,
+            max_attempts: 1,
             config: { integration_id: "int-9" },
           },
         ],
@@ -277,6 +311,7 @@ describe("autoChooseIntegrations", () => {
   const needs = {
     toolKey: "http.get",
     requiresApproval: false,
+    maxAttempts: 1,
     config: {},
     provider: "http" as const,
   };
@@ -303,7 +338,12 @@ describe("autoChooseIntegrations", () => {
 
   it("never overrides a choice already made, nor touches tools that need none", () => {
     const chosen = { ...needs, config: { integration_id: "z" } };
-    const plain = { toolKey: "utility.calculate", requiresApproval: false, config: {} };
+    const plain = {
+      toolKey: "utility.calculate",
+      requiresApproval: false,
+      maxAttempts: 1,
+      config: {},
+    };
     const result = autoChooseIntegrations([chosen, plain], [http("a")]);
     expect(result[0]?.config).toEqual({ integration_id: "z" });
     expect(result[1]).toBe(plain);
