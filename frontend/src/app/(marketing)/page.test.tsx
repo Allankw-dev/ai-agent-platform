@@ -7,7 +7,7 @@ describe("Landing page", () => {
   it("renders the headline and every section", () => {
     render(<Home />);
     expect(
-      screen.getByRole("heading", { level: 1, name: /AI agents that do real work/ }),
+      screen.getByRole("heading", { level: 1, name: /AI agents that ask before they act/ }),
     ).toBeInTheDocument();
     for (const name of [
       "Built for real operations",

@@ -22,7 +22,7 @@ export function AppHeader() {
             >
               A
             </span>
-            <span className="hidden sm:inline">Agent Platform</span>
+            <span className="hidden sm:inline">Ackgate</span>
           </Link>
           <OrgSwitcher />
         </div>

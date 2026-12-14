@@ -138,7 +138,7 @@ async def test_get_sends_the_credential_and_safe_defaults(
     assert seen.host == HOST
     assert seen.headers["authorization"] == f"Bearer {SECRET}"
     assert seen.headers["accept-encoding"] == "identity"
-    assert seen.headers["user-agent"].startswith("AgentPlatform/")
+    assert seen.headers["user-agent"].startswith("Ackgate/")
     assert seen.body == b""
 
 

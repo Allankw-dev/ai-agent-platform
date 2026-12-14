@@ -1,7 +1,7 @@
 [project]
 name = "agent-platform-backend"
 version = "0.1.0"
-description = "AI Agent Automation Platform - backend API and workers"
+description = "Ackgate - backend API and workers"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",

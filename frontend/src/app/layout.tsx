@@ -4,7 +4,7 @@ import { Providers } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Agent Platform", template: "%s | Agent Platform" },
+  title: { default: "Ackgate", template: "%s | Ackgate" },
   description:
     "Build AI agents, connect your tools, and approve what matters. Every action is validated, permissioned and logged.",
 };

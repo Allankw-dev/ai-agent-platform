@@ -81,7 +81,7 @@ export default function Home() {
             In development
           </Badge>
           <h1 className="mx-auto max-w-3xl text-4xl font-semibold tracking-tight sm:text-6xl">
-            AI agents that do real work, under your control
+            AI agents that ask before they act
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
             Build AI agents, connect the tools your team already uses, and approve the actions that

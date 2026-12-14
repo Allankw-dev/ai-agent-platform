@@ -20,7 +20,7 @@ export function SiteHeader() {
           >
             A
           </span>
-          Agent Platform
+          Ackgate
         </Link>
         <div className="flex items-center gap-2">
           <nav aria-label="Main" className="hidden items-center gap-1 text-sm md:flex">
