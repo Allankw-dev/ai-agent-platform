@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -6,7 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.enums import IntegrationProvider
+from app.models.enums import IntegrationProvider, IntegrationStatus
 from app.models.identity import User
 from app.models.integrations import Credential, Integration
 
@@ -90,3 +91,20 @@ async def list_for_org(
         statement.order_by(Integration.name, Integration.id).limit(limit).offset(offset)
     )
     return [_row(values) for values in result.all()], int(total or 0)
+
+
+async def has_usable(
+    session: AsyncSession, org_id: uuid.UUID, providers: Iterable[IntegrationProvider]
+) -> bool:
+    """Whether any integration of these kinds is enabled and has a secret saved."""
+    found = await session.scalar(
+        select(Integration.id)
+        .join(Credential, Credential.integration_id == Integration.id)
+        .where(
+            Integration.org_id == org_id,
+            Integration.provider.in_(list(providers)),
+            Integration.status == IntegrationStatus.ACTIVE,
+        )
+        .limit(1)
+    )
+    return found is not None

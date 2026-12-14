@@ -95,6 +95,16 @@ def test_no_response_model_has_a_field_for_the_secret() -> None:
     assert not {name for name in names if re.search(r"secret|token|password|payload", name)}
 
 
+def test_only_the_ai_connection_code_and_tools_open_an_integration() -> None:
+    """`open_integration` hands over an integration with its secret, so its callers are few."""
+    callers = {
+        path.relative_to(APP).as_posix()
+        for path in _python_files()
+        if "open_integration" in path.read_text()
+    }
+    assert callers == {"tools/integration_access.py", "engine/connections.py"}
+
+
 def test_only_tool_access_and_the_credentials_service_read_a_secret() -> None:
     """`reveal_secret` is the one function that returns a plaintext secret."""
     callers = {
@@ -103,6 +113,11 @@ def test_only_tool_access_and_the_credentials_service_read_a_secret() -> None:
         if "reveal_secret" in path.read_text()
     }
     assert callers == {"services/credentials.py", "tools/integration_access.py"}
+
+
+def test_the_code_that_opens_ai_connections_never_logs() -> None:
+    source = (APP / "engine" / "connections.py").read_text()
+    assert "log." not in source and "logging" not in source and "print(" not in source
 
 
 @pytest.mark.parametrize("name", ["http.py", "slack.py", "netsafety.py"])

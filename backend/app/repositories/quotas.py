@@ -6,6 +6,8 @@ expires or is cleaned up as an orphan stops being open, and its reservation stop
 """
 
 import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -122,37 +124,53 @@ async def open_reservations(session: AsyncSession, org_id: uuid.UUID) -> tuple[i
     return int(row[0]), Decimal(row[1])
 
 
+@dataclass(frozen=True)
+class Used:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: Decimal = Decimal(0)
+    unpriced_tokens: int = 0  # of models with no price, which cost_usd therefore leaves out
+
+
+def _used_columns(priced_models: Iterable[str]) -> list[Any]:
+    tokens = UsageRecord.input_tokens + UsageRecord.output_tokens
+    # A recorded cost stands even if its price was removed from the settings later.
+    unpriced = (UsageRecord.cost_usd == 0) & UsageRecord.model.not_in(list(priced_models))
+    return [
+        func.coalesce(func.sum(UsageRecord.input_tokens), 0),
+        func.coalesce(func.sum(UsageRecord.output_tokens), 0),
+        func.coalesce(func.sum(UsageRecord.cost_usd), 0),
+        func.coalesce(func.sum(tokens).filter(unpriced), 0),
+    ]
+
+
+def _used(values: Any) -> Used:
+    tokens_in, tokens_out, cost, unpriced = values
+    return Used(int(tokens_in), int(tokens_out), Decimal(cost), int(unpriced))
+
+
 async def used_since(
-    session: AsyncSession, org_id: uuid.UUID, since: datetime
-) -> tuple[int, int, Decimal]:
-    """(input tokens, output tokens, cost in USD) recorded since `since`."""
-    row = (
-        await session.execute(
-            select(
-                func.coalesce(func.sum(UsageRecord.input_tokens), 0),
-                func.coalesce(func.sum(UsageRecord.output_tokens), 0),
-                func.coalesce(func.sum(UsageRecord.cost_usd), 0),
-            ).where(UsageRecord.org_id == org_id, UsageRecord.occurred_at >= since)
+    session: AsyncSession, org_id: uuid.UUID, since: datetime, priced_models: Iterable[str]
+) -> Used:
+    """What was recorded since `since`."""
+    row = await session.execute(
+        select(*_used_columns(priced_models)).where(
+            UsageRecord.org_id == org_id, UsageRecord.occurred_at >= since
         )
-    ).one()
-    return int(row[0]), int(row[1]), Decimal(row[2])
+    )
+    return _used(row.one())
 
 
 async def usage_by_day(
-    session: AsyncSession, org_id: uuid.UUID, since: datetime
-) -> dict[Any, tuple[int, int, Decimal]]:
+    session: AsyncSession, org_id: uuid.UUID, since: datetime, priced_models: Iterable[str]
+) -> dict[Any, Used]:
     day = cast(func.timezone("UTC", UsageRecord.occurred_at), Date)
     rows = await session.execute(
-        select(
-            day,
-            func.sum(UsageRecord.input_tokens),
-            func.sum(UsageRecord.output_tokens),
-            func.sum(UsageRecord.cost_usd),
-        )
+        select(day, *_used_columns(priced_models))
         .where(UsageRecord.org_id == org_id, UsageRecord.occurred_at >= since)
         .group_by(day)
     )
-    return {r[0]: (int(r[1]), int(r[2]), Decimal(r[3])) for r in rows}
+    return {r[0]: _used(r[1:]) for r in rows}
 
 
 async def runs_by_day(session: AsyncSession, org_id: uuid.UUID, since: datetime) -> dict[Any, int]:
@@ -166,22 +184,20 @@ async def runs_by_day(session: AsyncSession, org_id: uuid.UUID, since: datetime)
 
 
 async def usage_by_agent(
-    session: AsyncSession, org_id: uuid.UUID, since: datetime, limit: int
-) -> list[tuple[uuid.UUID, str, int, int, Decimal]]:
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    since: datetime,
+    limit: int,
+    priced_models: Iterable[str],
+) -> list[tuple[uuid.UUID, str, Used]]:
     """Heaviest agents first. Agents deleted since then still show, under their own name."""
     total = func.sum(UsageRecord.input_tokens + UsageRecord.output_tokens)
     rows = await session.execute(
-        select(
-            Agent.id,
-            Agent.name,
-            func.sum(UsageRecord.input_tokens),
-            func.sum(UsageRecord.output_tokens),
-            func.sum(UsageRecord.cost_usd),
-        )
+        select(Agent.id, Agent.name, *_used_columns(priced_models))
         .join(Agent, (Agent.id == UsageRecord.agent_id) & (Agent.org_id == UsageRecord.org_id))
         .where(UsageRecord.org_id == org_id, UsageRecord.occurred_at >= since)
         .group_by(Agent.id, Agent.name)
         .order_by(total.desc())
         .limit(limit)
     )
-    return [(r[0], r[1], int(r[2]), int(r[3]), Decimal(r[4])) for r in rows]
+    return [(r[0], r[1], _used(r[2:])) for r in rows]

@@ -20,13 +20,14 @@ from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.db.tenancy import use_tenant
 from app.engine.limits import effective_limits
-from app.models.enums import AgentStatus, LLMProvider, RunEventType, RunStatus, RunTrigger
+from app.models.enums import AgentStatus, RunEventType, RunStatus, RunTrigger
 from app.models.runs import AgentRun, RunStep
 from app.repositories import agents as agent_repo
 from app.repositories import approvals as approval_repo
 from app.repositories import run_events
 from app.repositories import runs as run_repo
 from app.schemas.run import RunCreate, RunDetail, RunRead, RunStepRead
+from app.services import ai_connections as ai_connection_service
 from app.services import approvals as approval_service
 from app.services import audit
 from app.services import quotas as quota_service
@@ -56,16 +57,6 @@ async def celery_dispatcher(run_id: uuid.UUID, org_id: uuid.UUID) -> None:
 
     # `.delay` talks to the broker synchronously, so keep it off the event loop.
     await asyncio.to_thread(execute_run_task.delay, str(run_id), str(org_id))
-
-
-def provider_ready(provider: LLMProvider) -> bool:
-    """Fail fast at the API instead of queueing a run that can only fail in the worker."""
-    settings = get_settings()
-    if provider.value not in settings.enabled_llm_providers:
-        return False
-    if provider is LLMProvider.GEMINI:
-        return settings.gemini_api_key is not None
-    return False
 
 
 def run_read(run: AgentRun, version_number: int, agent_name: str) -> RunRead:
@@ -199,12 +190,7 @@ async def create_run(
     version = await agent_repo.get_version_by_id(session, ctx.org_id, version_id)
     if version is None:  # pragma: no cover - the foreign key makes this impossible
         raise ApiError(409, "agent_not_runnable", "The agent has no version to run.")
-    if not provider_ready(version.provider):
-        raise ApiError(
-            503,
-            "ai_not_configured",
-            f"The {version.provider.value} provider is not configured on this platform.",
-        )
+    await ai_connection_service.require_ready(session, ctx.org_id, version)
 
     # An approval nobody decided in time must not hold quota. Runs started by a schedule or a
     # webhook may have nobody reading pages, so the clock is checked here too, before the lock.

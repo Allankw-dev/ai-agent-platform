@@ -1,6 +1,8 @@
 # Credentials and integrations
 
-An **integration** is a connection to an outside service (HTTP APIs, Slack for now). Its non-secret
+An **integration** is a connection to an outside service: HTTP APIs, Slack, or an **AI provider**
+(`gemini` for now), whose secret is the organization's own key (see `docs/engine.md`, "Whose key a run
+uses"). Its non-secret
 settings live in `integrations.config`; its secret (an API key or bot token) is stored encrypted in
 `credentials`, one per integration. A secret can be **written but never read back**.
 
@@ -48,13 +50,15 @@ All under `/api/v1/organizations/{org_id}/integrations`:
 | `PATCH /{id}` | Change `name`, `status` (`active` or `disabled`) or `config`. |
 | `PUT /{id}/credential` | `{secret}`. Saves or replaces. |
 | `DELETE /{id}/credential` | Removes the secret. |
+| `GET /{id}/models` | AI providers only: tests the key by listing the models it can use (owners, admins and developers). `ai_connection_failed` (422) says what is wrong. |
 | `DELETE /{id}` | Deletes the integration and its secret. |
 
 ## Rules that keep secrets secret
 
 1. Only `app/services/credentials.py` decrypts (`reveal_secret`), and the only caller is
-   `app/tools/integration_access.py`, which hands the secret to a running tool call in an object
-   whose repr hides it. Tests read the source to enforce this.
+   `app/tools/integration_access.py`, which hands the secret to a running tool call, or to
+   `app/engine/connections.py` for a model call, in an object whose repr hides it. Tests read the
+   source to enforce this. An AI key is sent only to its provider's address, never after a redirect.
 2. No response model has a field for a secret. Validation errors for the credential route drop the
    submitted value (FastAPI would otherwise echo it back as `input`).
 3. The audit log records who and when (`credential.added|replaced|removed`), never the value.

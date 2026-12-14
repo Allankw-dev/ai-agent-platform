@@ -38,6 +38,7 @@ function days(today: Partial<UsageDay> = {}, count = 30): UsageDay[] {
     input_tokens: 0,
     output_tokens: 0,
     cost_usd: 0,
+    unpriced_tokens: 0,
     ...(i === count - 1 ? today : {}),
   }));
 }
@@ -49,6 +50,7 @@ function usage(overrides: Partial<Usage> = {}): Usage {
       input_tokens: 900,
       output_tokens: 300,
       cost_usd: 0.007,
+      unpriced_tokens: 0,
       reserved_tokens: 800,
       busy_runs: 2,
       resets_at: "2026-11-26T00:00:00Z",
@@ -61,6 +63,7 @@ function usage(overrides: Partial<Usage> = {}): Usage {
         input_tokens: 900,
         output_tokens: 300,
         cost_usd: 0.007,
+        unpriced_tokens: 0,
       },
     ],
     ...overrides,
@@ -179,6 +182,7 @@ describe("history and agents", () => {
           input_tokens: 0,
           output_tokens: 0,
           cost_usd: 0,
+          unpriced_tokens: 0,
           reserved_tokens: 0,
           busy_runs: 0,
           resets_at: "2026-11-26T00:00:00Z",
@@ -320,5 +324,31 @@ describe("changing the limits", () => {
     await screen.findByLabelText("Runs at once");
     expect(screen.queryByRole("button", { name: /Reset/ })).not.toBeInTheDocument();
     expect(screen.getByText(/The platform defaults\. Save to set your own/)).toBeInTheDocument();
+  });
+});
+
+describe("costs the server cannot know", () => {
+  const withUnpriced = (cost_usd: number, unpriced_tokens: number) =>
+    usage({
+      today: { ...usage().today, cost_usd, unpriced_tokens },
+      days: days({ runs: 3, input_tokens: 900, output_tokens: 300, cost_usd, unpriced_tokens }),
+      by_agent: [{ ...usage().by_agent[0], cost_usd, unpriced_tokens }],
+    });
+
+  it("says the cost is not known instead of showing $0", async () => {
+    routeApi({ [USAGE]: withUnpriced(0, 1200) });
+    renderAs("developer");
+    expect(await screen.findByText("Heaviest agents")).toBeInTheDocument();
+    expect(screen.getAllByText("Not known")).toHaveLength(2);
+    expect(screen.getByText(/cost not known/)).toBeInTheDocument();
+    expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
+  });
+
+  it("says a total is a minimum when only some models have a price", async () => {
+    routeApi({ [USAGE]: withUnpriced(0.5, 400) });
+    renderAs("developer");
+    await screen.findByText("Heaviest agents");
+    expect(screen.getAllByText("At least $0.5000")).toHaveLength(2);
+    expect(screen.getByText(/at least \$0\.5000/)).toBeInTheDocument();
   });
 });

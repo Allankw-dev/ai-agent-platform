@@ -12,12 +12,14 @@ import {
   PROVIDER_LABELS,
   describeSettings,
   fromIntegration,
+  isAiProvider,
   toConfig,
 } from "@/features/integrations/integration-form-model";
 import {
   useDeleteIntegration,
   useRemoveSecret,
   useSaveSecret,
+  useTestConnection,
   useUpdateIntegration,
 } from "@/lib/api/queries";
 import type { Integration } from "@/lib/api/types";
@@ -51,13 +53,17 @@ export function IntegrationCard({
 
   const busy =
     update.isPending || saveSecret.isPending || removeSecret.isPending || remove.isPending;
-  const supported = integration.provider === "http" || integration.provider === "slack";
+  const isAi = isAiProvider(integration.provider);
+  const supported = isAi || integration.provider === "http" || integration.provider === "slack";
+  const test = useTestConnection(orgId, integration.id);
+  const models = test.data?.models.length;
 
   function resetErrors() {
     update.reset();
     saveSecret.reset();
     removeSecret.reset();
     remove.reset();
+    test.reset();
   }
 
   function go(next: Mode) {
@@ -104,6 +110,17 @@ export function IntegrationCard({
 
           {mayManage && mode === "idle" && supported && (
             <div className="flex flex-wrap items-center gap-2">
+              {isAi && integration.has_credential && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`Test ${integration.name}`}
+                  disabled={test.isPending}
+                  onClick={() => test.mutate()}
+                >
+                  {test.isPending ? "Testing…" : "Test"}
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="outline"
@@ -225,6 +242,8 @@ export function IntegrationCard({
           <div className="space-y-3">
             <p className="text-sm">
               Delete “{integration.name}” and its secret? This cannot be undone.
+              {isAi &&
+                " Agents that use it stop working until another is chosen in their settings."}
             </p>
             <ErrorNotice error={remove.error} />
             <div className="flex gap-2">
@@ -243,6 +262,14 @@ export function IntegrationCard({
           </div>
         )}
 
+        {mode === "idle" && test.isSuccess && (
+          <p role="status" className="text-sm">
+            {models
+              ? `The key works. It can use ${models} ${models === 1 ? "model" : "models"}.`
+              : "The key was accepted, but it cannot use any model that answers in text."}
+          </p>
+        )}
+        {mode === "idle" && <ErrorNotice error={test.error} />}
         {mode === "idle" && <ErrorNotice error={update.error ?? removeSecret.error} />}
       </CardContent>
     </Card>

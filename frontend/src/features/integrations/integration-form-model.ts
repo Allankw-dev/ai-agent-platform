@@ -1,8 +1,19 @@
 import type { Integration, IntegrationProvider } from "@/lib/api/types";
 
-/** The integrations an organization can add today. Others exist in the API for later phases. */
-export const CREATABLE_PROVIDERS = ["http", "slack"] as const;
-export type CreatableProvider = (typeof CREATABLE_PROVIDERS)[number];
+/** The services agents' tools can use. Others exist in the API for later phases. */
+export const SERVICE_PROVIDERS = ["http", "slack"] as const;
+/** AI providers an organization can connect with its own key. */
+export const AI_PROVIDERS = ["gemini"] as const;
+export type AiProvider = (typeof AI_PROVIDERS)[number];
+export type CreatableProvider = (typeof SERVICE_PROVIDERS)[number] | AiProvider;
+
+export const isAiProvider = (provider: IntegrationProvider): provider is AiProvider =>
+  (AI_PROVIDERS as readonly string[]).includes(provider);
+
+/** Where to get a key for each AI provider. */
+export const KEY_PAGES: Record<AiProvider, { label: string; url: string }> = {
+  gemini: { label: "Google AI Studio", url: "https://aistudio.google.com/apikey" },
+};
 
 export const PROVIDER_LABELS: Record<IntegrationProvider, string> = {
   http: "HTTP / API",
@@ -11,6 +22,7 @@ export const PROVIDER_LABELS: Record<IntegrationProvider, string> = {
   gmail: "Gmail",
   google_calendar: "Google Calendar",
   webhook: "Webhook",
+  gemini: "Google Gemini",
 };
 
 export type IntegrationFormValues = {
@@ -36,6 +48,13 @@ export const EMPTY_FORM: IntegrationFormValues = {
   secret: "",
 };
 
+/** A new AI connection starts with its provider's name, so there is only a key to paste. */
+export const EMPTY_AI_FORM: IntegrationFormValues = {
+  ...EMPTY_FORM,
+  provider: "gemini",
+  name: PROVIDER_LABELS.gemini,
+};
+
 /** Lines (or comma- or space-separated items) typed into a textarea, trimmed, blanks dropped. */
 export function splitItems(text: string): string[] {
   return text
@@ -46,6 +65,7 @@ export function splitItems(text: string): string[] {
 
 /** The non-secret settings to send, for the chosen provider. The server validates them again. */
 export function toConfig(values: IntegrationFormValues): Record<string, unknown> {
+  if (isAiProvider(values.provider)) return {};
   if (values.provider === "slack") return { allowed_channels: splitItems(values.channels) };
   return {
     allowed_hosts: splitItems(values.hosts),
@@ -63,7 +83,10 @@ function strings(value: unknown): string[] {
 /** Form values for editing an existing integration. The secret is never loaded: it can't be. */
 export function fromIntegration(integration: Integration): IntegrationFormValues {
   const config = integration.config;
-  const provider: CreatableProvider = integration.provider === "slack" ? "slack" : "http";
+  const provider: CreatableProvider =
+    integration.provider === "slack" || isAiProvider(integration.provider)
+      ? integration.provider
+      : "http";
   return {
     ...EMPTY_FORM,
     provider,
@@ -77,6 +100,11 @@ export function fromIntegration(integration: Integration): IntegrationFormValues
 
 /** A one-line description of what the integration allows, for the list. */
 export function describeSettings(integration: Integration): string {
+  if (isAiProvider(integration.provider)) {
+    return integration.has_credential
+      ? "Agents that choose it run on your own account with this provider."
+      : "Agents cannot use it until a key is saved.";
+  }
   if (integration.provider === "slack") {
     const channels = strings(integration.config.allowed_channels);
     return channels.length

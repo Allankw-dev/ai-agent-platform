@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentEditPage } from "@/features/agents/agent-edit-page";
 import type { OrgRole } from "@/lib/api/types";
-import { agent, CATALOG, inOrg, version } from "@/test/agents";
+import { agent, CATALOG, inOrg, version, NO_AI_CONNECTIONS } from "@/test/agents";
 import { apiError, apiFetch, callsTo, routeApi } from "@/test/api-mock";
 import { resetAuth } from "@/test/auth-mock";
 import { nav, resetNavigation, router } from "@/test/next-navigation";
@@ -39,7 +39,7 @@ const saved = agent({
 });
 
 function routes(overrides: Record<string, unknown> = {}) {
-  routeApi({ "GET /tools": CATALOG, [`GET ${AGENT}`]: saved, ...overrides });
+  routeApi({ "GET /tools": CATALOG, ...NO_AI_CONNECTIONS, [`GET ${AGENT}`]: saved, ...overrides });
 }
 const renderEdit = (role: OrgRole = "developer") => renderWithQuery(inOrg(role, <AgentEditPage />));
 const posted = () => callsTo("POST", `${AGENT}/versions`);

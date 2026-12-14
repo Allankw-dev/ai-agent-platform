@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -170,17 +171,20 @@ async def reserve_for_run(
             f"whole daily cost quota of ${limits.daily_cost_quota_usd}.",
         )
 
-    input_tokens, output_tokens, spent_usd = await quota_repo.used_since(
-        session, org_id, quota_repo.day_start()
+    used = await quota_repo.used_since(
+        session, org_id, quota_repo.day_start(), get_settings().model_prices
     )
     held_tokens, held_usd = await quota_repo.open_reservations(session, org_id)
     retry = {"Retry-After": str(seconds_until_reset())}
-    if input_tokens + output_tokens + held_tokens + need_tokens > limits.daily_token_quota:
+    if (
+        used.input_tokens + used.output_tokens + held_tokens + need_tokens
+        > limits.daily_token_quota
+    ):
         raise ApiError(429, "daily_quota_reached", _quota_message(limits, "token"), headers=retry)
     if (
         limits.daily_cost_quota_usd is not None
         and need_cost is not None
-        and spent_usd + held_usd + need_cost > limits.daily_cost_quota_usd
+        and used.cost_usd + held_usd + need_cost > limits.daily_cost_quota_usd
     ):
         raise ApiError(429, "daily_quota_reached", _quota_message(limits, "cost"), headers=retry)
     return Reservation(tokens=need_tokens, cost_usd=need_cost)
@@ -256,47 +260,40 @@ async def usage(session: AsyncSession, ctx: OrgContext, days: int) -> UsageRead:
     today_start = quota_repo.day_start()
     since = today_start - timedelta(days=days - 1)
 
-    input_tokens, output_tokens, cost = await quota_repo.used_since(
-        session, ctx.org_id, today_start
-    )
+    priced = get_settings().model_prices
+    used_today = await quota_repo.used_since(session, ctx.org_id, today_start, priced)
     held_tokens, _held_usd = await quota_repo.open_reservations(session, ctx.org_id)
     busy = await quota_repo.busy_runs(session, ctx.org_id)
-    per_day = await quota_repo.usage_by_day(session, ctx.org_id, since)
+    per_day = await quota_repo.usage_by_day(session, ctx.org_id, since, priced)
     runs = await quota_repo.runs_by_day(session, ctx.org_id, since)
-    agents = await quota_repo.usage_by_agent(session, ctx.org_id, since, USAGE_AGENT_ROWS)
+    agents = await quota_repo.usage_by_agent(session, ctx.org_id, since, USAGE_AGENT_ROWS, priced)
 
     series: list[UsageDay] = []
     for offset in range(days):
         day = (since + timedelta(days=offset)).date()
-        used_in, used_out, used_cost = per_day.get(day, (0, 0, Decimal(0)))
         series.append(
-            UsageDay(
-                day=day,
-                runs=runs.get(day, 0),
-                input_tokens=used_in,
-                output_tokens=used_out,
-                cost_usd=float(used_cost),
-            )
+            UsageDay(day=day, runs=runs.get(day, 0), **_totals(per_day.get(day, quota_repo.Used())))
         )
     return UsageRead(
         limits=limits_read(limits),
         today=UsageToday(
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            cost_usd=float(cost),
+            **_totals(used_today),
             reserved_tokens=held_tokens,
             busy_runs=busy,
             resets_at=today_start + timedelta(days=1),
         ),
         days=series,
         by_agent=[
-            AgentUsage(
-                agent_id=agent_id,
-                agent_name=name,
-                input_tokens=used_in,
-                output_tokens=used_out,
-                cost_usd=float(used_cost),
-            )
-            for agent_id, name, used_in, used_out, used_cost in agents
+            AgentUsage(agent_id=agent_id, agent_name=name, **_totals(used))
+            for agent_id, name, used in agents
         ],
     )
+
+
+def _totals(used: quota_repo.Used) -> dict[str, Any]:
+    return {
+        "input_tokens": used.input_tokens,
+        "output_tokens": used.output_tokens,
+        "cost_usd": float(used.cost_usd),
+        "unpriced_tokens": used.unpriced_tokens,
+    }

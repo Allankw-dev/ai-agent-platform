@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IntegrationsPage } from "@/features/integrations/integrations-page";
 import { OrgProvider } from "@/features/orgs/org-context";
 import type { Integration, OrgRole } from "@/lib/api/types";
+import { aiConnection } from "@/test/agents";
 import { apiError, apiFetch, callsTo, routeApi } from "@/test/api-mock";
 import { resetAuth } from "@/test/auth-mock";
 import { resetNavigation } from "@/test/next-navigation";
@@ -120,9 +121,10 @@ describe("the list", () => {
     routeApi({ [LIST]: page([]) });
     const { unmount } = renderAs("admin");
     expect(await screen.findByText(/No integrations yet. Add one/)).toBeInTheDocument();
+    expect(screen.getByText(/No AI provider is connected yet. Connect one/)).toBeInTheDocument();
     unmount();
     renderAs("developer");
-    expect(await screen.findByText(/An owner or admin can add them/)).toBeInTheDocument();
+    expect(await screen.findAllByText(/An owner or admin can add one/)).toHaveLength(2);
   });
 
   it("shows a load error", async () => {
@@ -383,5 +385,91 @@ describe("changing an integration", () => {
     await user.click(within(card).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByText(/Delete “Team Slack”/)).not.toBeInTheDocument();
     expect(callsTo("DELETE", `${BASE}/int-1`)).toHaveLength(0);
+  });
+});
+
+describe("AI providers", () => {
+  const KEY = "AIza-SUPER-SECRET";
+  const TEST = `GET ${BASE}/ai-1/models`;
+
+  it("are listed apart from other services", async () => {
+    routeApi({ [LIST]: page([aiConnection(), withSecret()]) });
+    renderAs("admin");
+    const ai = await screen.findByRole("region", { name: "AI providers" });
+    const other = screen.getByRole("region", { name: "Other services" });
+    expect(await within(ai).findByText("Our Gemini")).toBeInTheDocument();
+    expect(within(ai).queryByText("Team Slack")).not.toBeInTheDocument();
+    expect(within(other).getByText("Team Slack")).toBeInTheDocument();
+  });
+
+  it("are connected by pasting a key", async () => {
+    const user = userEvent.setup();
+    routeApi({
+      [LIST]: page([]),
+      [`POST ${BASE}`]: aiConnection({ has_credential: false }),
+      [`PUT ${BASE}/ai-1/credential`]: aiConnection(),
+    });
+    renderAs("owner");
+    await user.click(await screen.findByRole("button", { name: "Connect an AI provider" }));
+    expect(screen.getByLabelText("Name")).toHaveValue("Google Gemini");
+    expect(screen.getByRole("link", { name: "Google AI Studio" })).toHaveAttribute(
+      "href",
+      "https://aistudio.google.com/apikey",
+    );
+    expect(screen.getByText(/Free plans may let the provider use what is sent/)).toBeVisible();
+
+    // Without a key there is nothing to connect.
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    expect(screen.getByText("Paste your key.")).toBeInTheDocument();
+    expect(callsTo("POST", BASE)).toHaveLength(0);
+
+    const box = screen.getByLabelText("API key");
+    expect(box).toHaveAttribute("type", "password");
+    await user.type(box, KEY);
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(callsTo("PUT", `${BASE}/ai-1/credential`)).toHaveLength(1));
+    const [, created] = callsTo("POST", BASE)[0] as [string, { body: unknown }];
+    expect(created.body).toEqual({ provider: "gemini", name: "Google Gemini", config: {} });
+    await waitFor(() => expect(screen.queryByLabelText("API key")).not.toBeInTheDocument());
+    expect(document.body.textContent).not.toContain(KEY);
+  });
+
+  it("can be tested", async () => {
+    const user = userEvent.setup();
+    routeApi({
+      [LIST]: page([aiConnection()]),
+      [TEST]: { models: [{ id: "gemini-a", name: "Gemini A" }] },
+    });
+    renderAs("admin");
+    await user.click(await screen.findByRole("button", { name: "Test Our Gemini" }));
+    expect(await screen.findByText("The key works. It can use 1 model.")).toBeInTheDocument();
+  });
+
+  it("say why a test failed", async () => {
+    const user = userEvent.setup();
+    routeApi({
+      [LIST]: page([aiConnection()]),
+      [TEST]: apiError(422, "ai_connection_failed", "The AI provider rejected the key."),
+    });
+    renderAs("admin");
+    await user.click(await screen.findByRole("button", { name: "Test Our Gemini" }));
+    expect(await screen.findByText("The AI provider rejected the key.")).toBeInTheDocument();
+    expect(screen.queryByText(/The key works/)).not.toBeInTheDocument();
+  });
+
+  it("offer no test without a key", async () => {
+    routeApi({ [LIST]: page([aiConnection({ has_credential: false })]) });
+    renderAs("admin");
+    await screen.findByText("Our Gemini");
+    expect(screen.queryByRole("button", { name: "Test Our Gemini" })).not.toBeInTheDocument();
+    expect(screen.getByText("Agents cannot use it until a key is saved.")).toBeInTheDocument();
+  });
+
+  it("warn what deleting one does", async () => {
+    const user = userEvent.setup();
+    routeApi({ [LIST]: page([aiConnection()]) });
+    renderAs("admin");
+    await user.click(await screen.findByRole("button", { name: "Delete Our Gemini" }));
+    expect(screen.getByText(/Agents that use it stop working/)).toBeInTheDocument();
   });
 });

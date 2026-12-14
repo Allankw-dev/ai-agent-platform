@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentCreatePage } from "@/features/agents/agent-create-page";
-import { agent, CATALOG, inOrg } from "@/test/agents";
+import { agent, CATALOG, inOrg, NO_AI_CONNECTIONS } from "@/test/agents";
 import { apiError, apiFetch, callsTo, routeApi } from "@/test/api-mock";
 import { resetAuth } from "@/test/auth-mock";
 import { resetNavigation, router } from "@/test/next-navigation";
@@ -39,6 +39,7 @@ describe("AgentCreatePage", () => {
   it("creates the agent through the API and opens it", async () => {
     routeApi({
       "GET /tools": CATALOG,
+      ...NO_AI_CONNECTIONS,
       [`POST ${CREATE}`]: agent({ id: "new-agent" }),
     });
     renderWithQuery(inOrg("developer", <AgentCreatePage />));
@@ -51,6 +52,7 @@ describe("AgentCreatePage", () => {
         description: "Does sums.",
         config: {
           provider: "gemini",
+          connection_id: null,
           model: "gemini-3-flash-preview",
           system_instructions: "You help with maths.",
           objectives: null,
@@ -78,6 +80,7 @@ describe("AgentCreatePage", () => {
   it("shows the API's reason and stays on the form when the name is taken", async () => {
     routeApi({
       "GET /tools": CATALOG,
+      ...NO_AI_CONNECTIONS,
       [`POST ${CREATE}`]: apiError(
         409,
         "agent_name_taken",
@@ -92,7 +95,7 @@ describe("AgentCreatePage", () => {
   });
 
   it("does not call the API when the form is invalid", async () => {
-    routeApi({ "GET /tools": CATALOG });
+    routeApi({ "GET /tools": CATALOG, ...NO_AI_CONNECTIONS });
     renderWithQuery(inOrg("owner", <AgentCreatePage />));
     await userEvent.setup().click(await screen.findByRole("button", { name: "Create agent" }));
     expect(callsTo("POST", CREATE)).toHaveLength(0);

@@ -1,10 +1,12 @@
 import type {
   AgentConfigInput,
   AgentRead,
+  Integration,
   IntegrationProvider,
   MemoryConfig,
   ToolAssignmentInput,
 } from "@/lib/api/types";
+import { isAiProvider } from "@/features/integrations/integration-form-model";
 
 /**
  * The agent form's state and rules, kept free of React so they can be tested on their own.
@@ -71,6 +73,28 @@ export function autoChooseIntegrations(
   return changed ? next : tools;
 }
 
+type Connection = Pick<Integration, "id" | "provider" | "status" | "has_credential">;
+
+/** An AI connection that can be used right now: enabled, with a key. */
+export const isUsableConnection = (item: Connection) =>
+  isAiProvider(item.provider) && item.status === "active" && item.has_credential;
+
+/**
+ * Where nothing was chosen and this server shares no key, the only usable connection is chosen for
+ * the person; with several, they must choose (""). With none the agent can still be prepared.
+ * A choice somebody made is never replaced, not even one that was deleted.
+ */
+export function resolveConnection(
+  chosen: string | null,
+  integrations: Connection[] | undefined,
+  platformKey: boolean | undefined,
+): string | null {
+  if (chosen !== null || !integrations || platformKey !== false) return chosen;
+  const usable = integrations.filter(isUsableConnection);
+  if (usable.length === 0) return null;
+  return usable.length === 1 ? usable[0].id : "";
+}
+
 /** The integration chosen for a tool, or "" when none is chosen yet. */
 export function integrationIdOf(selection: ToolSelection): string {
   const id = selection.config.integration_id;
@@ -81,6 +105,8 @@ export type AgentFormValues = {
   name: string;
   description: string;
   model: string;
+  /** The AI connection to use. null: this server's key. "": a choice is needed. */
+  connectionId: string | null;
   instructions: string;
   objectives: string;
   tools: ToolSelection[];
@@ -99,6 +125,7 @@ export type AgentFormField =
   | "name"
   | "description"
   | "model"
+  | "connectionId"
   | "instructions"
   | "objectives"
   | "maxIterations"
@@ -117,6 +144,7 @@ export function emptyFormValues(): AgentFormValues {
     name: "",
     description: "",
     model: DEFAULT_MODEL,
+    connectionId: null,
     instructions: "",
     objectives: "",
     tools: [],
@@ -145,6 +173,8 @@ export function valuesFromAgent(agent: AgentRead): AgentFormValues {
   return {
     ...values,
     model: version.model,
+    // A deleted connection leaves no id. It must not quietly turn into this server's key.
+    connectionId: version.uses_connection ? (version.connection_id ?? "") : null,
     instructions: version.system_instructions,
     objectives: version.objectives ?? "",
     tools: version.tools.map((tool) => ({
@@ -207,6 +237,8 @@ export function validateAgentForm(
     errors.model = "Use letters, numbers and . _ : / - only, starting with a letter or number.";
   }
 
+  if (values.connectionId === "") errors.connectionId = "Choose an AI provider.";
+
   if (!values.instructions.trim()) errors.instructions = "Tell the agent what it should do.";
   else if (values.instructions.length > 20_000)
     errors.instructions = "Use at most 20,000 characters.";
@@ -259,6 +291,7 @@ export function toAgentConfig(values: AgentFormValues): AgentConfigInput {
   }));
   return {
     provider: "gemini",
+    connection_id: values.connectionId || null,
     model: values.model.trim(),
     system_instructions: values.instructions,
     objectives: values.objectives.trim() ? values.objectives : null,

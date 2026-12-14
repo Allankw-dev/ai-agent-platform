@@ -29,6 +29,8 @@ class UsageToday(BaseModel):
     input_tokens: int
     output_tokens: int
     cost_usd: float
+    # Tokens of models the platform has no price for, so cost_usd leaves them out.
+    unpriced_tokens: int
     # What runs that are still open may yet use (their reservation minus what they have spent).
     reserved_tokens: int
     # Runs queued or running right now.
@@ -42,6 +44,7 @@ class UsageDay(BaseModel):
     input_tokens: int
     output_tokens: int
     cost_usd: float
+    unpriced_tokens: int
 
 
 class AgentUsage(BaseModel):
@@ -50,6 +53,7 @@ class AgentUsage(BaseModel):
     input_tokens: int
     output_tokens: int
     cost_usd: float
+    unpriced_tokens: int
 
 
 class UsageRead(BaseModel):

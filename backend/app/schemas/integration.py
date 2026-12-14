@@ -12,10 +12,12 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
-from app.models.enums import IntegrationProvider
+from app.models.enums import AI_CONNECTIONS, IntegrationProvider
 
 # Integrations that can be created today. The others exist in the data model for later phases.
-SUPPORTED_PROVIDERS = frozenset({IntegrationProvider.HTTP, IntegrationProvider.SLACK})
+SUPPORTED_PROVIDERS = frozenset(
+    {IntegrationProvider.HTTP, IntegrationProvider.SLACK, *AI_CONNECTIONS.values()}
+)
 
 MAX_HOSTS = 50
 MAX_CHANNELS = 50
@@ -120,6 +122,12 @@ class SlackConfig(BaseModel):
         return cleaned
 
 
+class AiConfig(BaseModel):
+    """An AI connection needs nothing but its key, which is saved as the secret."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 def normalize_config(provider: IntegrationProvider, raw: dict[str, Any]) -> dict[str, Any]:
     """Validate `raw` for the provider and return the cleaned settings to store.
 
@@ -129,6 +137,8 @@ def normalize_config(provider: IntegrationProvider, raw: dict[str, Any]) -> dict
         return HttpConfig.model_validate(raw).model_dump()
     if provider is IntegrationProvider.SLACK:
         return SlackConfig.model_validate(raw).model_dump()
+    if provider in AI_CONNECTIONS.values():
+        return AiConfig.model_validate(raw).model_dump()
     raise ValueError(f"The {provider.value} integration is not available yet.")
 
 

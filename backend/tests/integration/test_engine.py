@@ -536,7 +536,7 @@ async def test_a_missing_provider_key_fails_the_run_clearly(
     await execute_run(uuid.UUID(run_id), uuid.UUID(workspace.org_id), maker=runtime_maker)
     run = await workspace.detail(run_id)
     assert run["status"] == "failed"
-    assert "GEMINI_API_KEY" in run["error"]
+    assert "Connect an AI provider" in run["error"]
 
 
 async def test_members_can_read_a_runs_steps(workspace: Workspace, runtime_maker: Maker) -> None:

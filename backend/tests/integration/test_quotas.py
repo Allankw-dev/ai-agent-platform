@@ -468,6 +468,7 @@ async def test_usage_reports_what_runs_really_used(
             "input_tokens": 1000,
             "output_tokens": 500,
             "cost_usd": pytest.approx(0.007),
+            "unpriced_tokens": 0,
         }
     ]
 

@@ -9,7 +9,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { IntegrationCard } from "@/features/integrations/integration-card";
 import { IntegrationForm } from "@/features/integrations/integration-form";
-import { toConfig } from "@/features/integrations/integration-form-model";
+import {
+  isAiProvider,
+  toConfig,
+  type IntegrationFormValues,
+} from "@/features/integrations/integration-form-model";
 import { useCurrentOrg } from "@/features/orgs/org-context";
 import { useCreateIntegration, useIntegrations, useSaveSecret } from "@/lib/api/queries";
 import { canManageIntegrations, canViewIntegrations } from "@/lib/permissions";
@@ -30,35 +34,69 @@ export function IntegrationsPage() {
   return <IntegrationsList orgId={org.id} mayManage={canManageIntegrations(org.role)} />;
 }
 
+type Kind = "ai" | "service";
+
+const SECTIONS: Record<Kind, { title: string; about: string; add: string; empty: string }> = {
+  ai: {
+    title: "AI providers",
+    about:
+      "The AI service your agents think with, on your own account. Different agents can use different ones.",
+    add: "Connect an AI provider",
+    empty: "No AI provider is connected yet.",
+  },
+  service: {
+    title: "Other services",
+    about: "Outside services that agents can use through their tools.",
+    add: "Add integration",
+    empty: "No integrations yet.",
+  },
+};
+
 function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: boolean }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<Kind | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const integrations = useIntegrations(orgId, limit);
   const create = useCreateIntegration(orgId);
   const saveSecret = useSaveSecret(orgId);
+  const items = integrations.data?.items;
+
+  function add(values: IntegrationFormValues) {
+    create.mutate(
+      { provider: values.provider, name: values.name, config: toConfig(values) },
+      {
+        onSuccess: (created) => {
+          const secret = values.secret.trim();
+          if (!secret) {
+            setAdding(null);
+            return;
+          }
+          saveSecret.mutate(
+            { integrationId: created.id, secret },
+            {
+              onSuccess: () => setAdding(null),
+              onError: (error) => {
+                // The integration exists; only its secret failed to save.
+                setAdding(null);
+                setNotice(
+                  `“${created.name}” was added, but its secret was not saved: ${error.message} Add the secret from the list below.`,
+                );
+              },
+            },
+          );
+        },
+      },
+    );
+  }
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Integrations</h2>
-          <p className="text-sm text-muted-foreground">
-            Connections to outside services that agents can use. Secrets are stored encrypted and
-            can be replaced or removed, but never shown again.
-          </p>
-        </div>
-        {mayManage && !adding && (
-          <Button
-            onClick={() => {
-              create.reset();
-              setNotice(null);
-              setAdding(true);
-            }}
-          >
-            Add integration
-          </Button>
-        )}
+      <div className="space-y-1">
+        <h2 className="text-lg font-semibold">Integrations</h2>
+        <p className="text-sm text-muted-foreground">
+          Connections to outside services. Keys and secrets are stored encrypted and can be replaced
+          or removed, but never shown again.
+        </p>
       </div>
 
       {!mayManage && (
@@ -67,69 +105,77 @@ function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: bool
         </Alert>
       )}
       {notice && <Alert variant="error">{notice}</Alert>}
-
-      {adding && (
-        <Card>
-          <CardContent className="p-5">
-            <IntegrationForm
-              mode="create"
-              pending={create.isPending || saveSecret.isPending}
-              error={create.error}
-              onCancel={() => setAdding(false)}
-              onSubmit={(values) => {
-                create.mutate(
-                  { provider: values.provider, name: values.name, config: toConfig(values) },
-                  {
-                    onSuccess: (created) => {
-                      const secret = values.secret.trim();
-                      if (!secret) {
-                        setAdding(false);
-                        return;
-                      }
-                      saveSecret.mutate(
-                        { integrationId: created.id, secret },
-                        {
-                          onSuccess: () => setAdding(false),
-                          onError: (error) => {
-                            // The integration exists; only its secret failed to save.
-                            setAdding(false);
-                            setNotice(
-                              `“${created.name}” was added, but its secret was not saved: ${error.message} Add the secret from the list below.`,
-                            );
-                          },
-                        },
-                      );
-                    },
-                  },
-                );
-              }}
-            />
-          </CardContent>
-        </Card>
-      )}
-
       <ErrorNotice error={integrations.error} />
       {integrations.isPending && !integrations.error && <Spinner label="Loading integrations" />}
 
-      {integrations.data && integrations.data.items.length === 0 && !adding && (
-        <Card>
-          <CardContent className="p-6 text-sm text-muted-foreground">
-            {mayManage
-              ? "No integrations yet. Add one to let agents use an outside service."
-              : "No integrations yet. An owner or admin can add them."}
-          </CardContent>
-        </Card>
-      )}
+      {(["ai", "service"] as const).map((kind) => {
+        const section = SECTIONS[kind];
+        const shown = items?.filter((item) => isAiProvider(item.provider) === (kind === "ai"));
+        return (
+          <section key={kind} aria-label={section.title} className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="font-semibold">{section.title}</h3>
+                <p className="text-sm text-muted-foreground">{section.about}</p>
+              </div>
+              {mayManage && adding === null && (
+                <Button
+                  variant={kind === "ai" ? "default" : "outline"}
+                  onClick={() => {
+                    create.reset();
+                    setNotice(null);
+                    setAdding(kind);
+                  }}
+                >
+                  {section.add}
+                </Button>
+              )}
+            </div>
 
-      {integrations.data && integrations.data.items.length > 0 && (
-        <ul className="space-y-3">
-          {integrations.data.items.map((integration) => (
-            <li key={integration.id}>
-              <IntegrationCard orgId={orgId} integration={integration} mayManage={mayManage} />
-            </li>
-          ))}
-        </ul>
-      )}
+            {adding === kind && (
+              <Card>
+                <CardContent className="p-5">
+                  <IntegrationForm
+                    mode="create"
+                    kind={kind}
+                    pending={create.isPending || saveSecret.isPending}
+                    error={create.error}
+                    onCancel={() => setAdding(null)}
+                    onSubmit={add}
+                  />
+                </CardContent>
+              </Card>
+            )}
+
+            {shown?.length === 0 && adding !== kind && (
+              <Card>
+                <CardContent className="p-6 text-sm text-muted-foreground">
+                  {section.empty}{" "}
+                  {!mayManage
+                    ? "An owner or admin can add one."
+                    : kind === "ai"
+                      ? "Connect one to run agents on your own account."
+                      : "Add one to let agents use an outside service."}
+                </CardContent>
+              </Card>
+            )}
+
+            {shown && shown.length > 0 && (
+              <ul className="space-y-3">
+                {shown.map((integration) => (
+                  <li key={integration.id}>
+                    <IntegrationCard
+                      orgId={orgId}
+                      integration={integration}
+                      mayManage={mayManage}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
 
       {integrations.data && integrations.data.total > integrations.data.items.length && (
         <Button variant="outline" size="sm" onClick={() => setLimit((value) => value + PAGE_SIZE)}>

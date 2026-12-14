@@ -94,6 +94,11 @@ class AgentVersion(UUIDPrimaryKeyMixin, TenantMixin, Base):
         enum_column(LLMProvider, "provider"), server_default=LLMProvider.GEMINI.value
     )
     model: Mapped[str] = mapped_column(String(100))
+    # Which AI connection (the organization's own key) runs this version. A deleted connection
+    # leaves uses_connection true and the id empty, so the version can never quietly fall back to
+    # the platform's key.
+    uses_connection: Mapped[bool] = mapped_column(server_default=text("false"))
+    connection_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     model_params: Mapped[dict[str, Any]] = json_object()
     memory_config: Mapped[dict[str, Any]] = json_object()
     limits: Mapped[dict[str, Any]] = json_object()
@@ -105,9 +110,11 @@ class AgentVersion(UUIDPrimaryKeyMixin, TenantMixin, Base):
 
     __table_args__ = (
         tenant_fk("agent_id", "agents"),
+        tenant_fk("connection_id", "integrations", ondelete="SET NULL (connection_id)"),
         UniqueConstraint("id", "org_id", name="uq_agent_versions_id_org_id"),
         UniqueConstraint("agent_id", "version", name="uq_agent_versions_agent_id_version"),
         CheckConstraint("version > 0", name="version_positive"),
+        CheckConstraint("uses_connection OR connection_id IS NULL", name="connection_is_used"),
     )
 
 

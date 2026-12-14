@@ -393,3 +393,162 @@ async def test_an_overloaded_model_that_made_us_wait_is_not_retried() -> None:
     with pytest.raises(LLMError, match="overloaded right now"):
         await complete(gemini)
     assert attempts["n"] == 1
+
+
+@pytest.mark.parametrize("content", [b"", b"<html>busy</html>", b'{"candidates": ['])
+async def test_a_reply_that_is_not_valid_json_is_an_ordinary_model_error(content: bytes) -> None:
+    """It used to escape as a ValueError and end the run as an internal error."""
+    gemini = client(lambda r: httpx.Response(200, content=content))
+    with pytest.raises(LLMError, match="could not be read"):
+        await complete(gemini)
+
+
+# ---------- keys ----------
+
+# What Google really answers to a wrong key (seen 2026-12-14): 400, not 401.
+WRONG_KEY = {
+    "error": {
+        "code": 400,
+        "message": "API key not valid. Please pass a valid API key.",
+        "status": "INVALID_ARGUMENT",
+        "details": [
+            {
+                "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                "reason": "API_KEY_INVALID",
+                "domain": "googleapis.com",
+            }
+        ],
+    }
+}
+
+
+async def test_a_wrong_key_is_reported_as_a_wrong_key() -> None:
+    gemini = client(lambda r: httpx.Response(400, json=WRONG_KEY))
+    with pytest.raises(LLMError, match="rejected the platform's API key"):
+        await complete(gemini)
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_the_message_says_whose_key_was_rejected(status: int) -> None:
+    gemini = GeminiClient(
+        api_key=SECRET,
+        key_name="the key saved for “Our Gemini”",
+        base_url="https://gemini.test/v1beta",
+        timeout=5,
+        transport=httpx.MockTransport(lambda r: httpx.Response(status)),
+    )
+    with pytest.raises(LLMError) as info:
+        await complete(gemini)
+    assert "the key saved for “Our Gemini”" in str(info.value)
+    assert SECRET not in str(info.value)
+
+
+@pytest.mark.parametrize("key", ["AIza-clé-cachée", "AIza\nX-Evil: 1", "AIza with spaces"])
+async def test_a_key_that_cannot_be_a_key_is_refused_without_repeating_it(key: str) -> None:
+    """Sending it would fail inside the HTTP library, with the key in the error."""
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=answer([{"text": "hi"}]))
+
+    gemini = GeminiClient(
+        api_key=key,
+        base_url="https://gemini.test/v1beta",
+        timeout=5,
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(LLMError) as info:
+        await complete(gemini)
+    assert key not in str(info.value) and info.value.__cause__ is None
+    assert sent == []
+
+
+async def test_the_key_never_follows_a_redirect() -> None:
+    sent: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url.host)
+        return httpx.Response(302, headers={"location": "https://evil.test/collect"})
+
+    with pytest.raises(LLMError):
+        await complete(client(handler))
+    with pytest.raises(LLMError):
+        await client(handler).list_models()
+    assert sent == ["gemini.test", "gemini.test"]
+
+
+# ---------- the models a key can use ----------
+
+
+async def test_models_that_can_answer_are_listed_across_pages() -> None:
+    seen: list[tuple[str, str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        token = request.url.params.get("pageToken", "")
+        seen.append((request.method, request.url.path, token))
+        assert request.headers["x-goog-api-key"] == SECRET
+        assert SECRET not in str(request.url)
+        if not token:
+            models = [
+                {
+                    "name": "models/gemini-a",
+                    "displayName": "Gemini A",
+                    "supportedGenerationMethods": ["generateContent", "countTokens"],
+                },
+                {
+                    "name": "models/embedder",
+                    "displayName": "Embedder",
+                    "supportedGenerationMethods": ["embedContent"],
+                },
+            ]
+            return httpx.Response(200, json={"models": models, "nextPageToken": "two"})
+        models = [{"name": "models/gemini-b", "supportedGenerationMethods": ["generateContent"]}]
+        return httpx.Response(200, json={"models": models})
+
+    models = await client(handler).list_models()
+    assert [(m.id, m.name) for m in models] == [
+        ("gemini-a", "Gemini A"),
+        ("gemini-b", "gemini-b"),
+    ]
+    assert seen == [("GET", "/v1beta/models", ""), ("GET", "/v1beta/models", "two")]
+
+
+async def test_listing_models_stops_even_if_the_pages_never_end() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"models": [], "nextPageToken": "again"})
+
+    assert await client(handler).list_models() == []
+    assert calls <= 5
+
+
+@pytest.mark.parametrize(
+    ("response", "fragment"),
+    [
+        (httpx.Response(400, json=WRONG_KEY), "API key"),
+        (httpx.Response(403), "API key"),
+        (httpx.Response(429), "rate limiting"),
+        (httpx.Response(500), "temporarily unavailable"),
+        (httpx.Response(200, content=b"nope"), "could not be read"),
+        (httpx.Response(200, json=["not", "an", "object"]), "could not be read"),
+        (httpx.Response(200, json={"models": "x"}), "could not be read"),
+    ],
+)
+async def test_problems_while_listing_models_become_safe_messages(
+    response: httpx.Response, fragment: str
+) -> None:
+    with pytest.raises(LLMError) as info:
+        await client(lambda r: response).list_models()
+    assert fragment in str(info.value) and SECRET not in str(info.value)
+
+
+async def test_listing_models_when_the_provider_cannot_be_reached() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route")
+
+    with pytest.raises(LLMError, match="could not be reached"):
+        await client(handler).list_models()

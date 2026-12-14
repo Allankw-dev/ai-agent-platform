@@ -1,6 +1,6 @@
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 
 from alembic import command
 from app.models import Base
@@ -72,3 +72,36 @@ def test_models_match_migrations(migrated_url: str) -> None:
         diff = compare_metadata(context, Base.metadata)
     engine.dispose()
     assert diff == []
+
+
+def test_going_back_before_ai_connections_works_with_one_saved(migrated_url: str) -> None:
+    """The older schema has no such kind, so the connection goes; its agent's version stays."""
+    engine = create_engine(migrated_url)
+    with engine.begin() as conn:
+        org = conn.execute(
+            text("INSERT INTO organizations (name, slug) VALUES ('a', 'acme') RETURNING id")
+        ).scalar_one()
+        agent = conn.execute(
+            text("INSERT INTO agents (org_id, name) VALUES (:o, 'bot') RETURNING id"), {"o": org}
+        ).scalar_one()
+        connection = conn.execute(
+            text(
+                "INSERT INTO integrations (org_id, provider, name) "
+                "VALUES (:o, 'gemini', 'x') RETURNING id"
+            ),
+            {"o": org},
+        ).scalar_one()
+        conn.execute(
+            text(
+                "INSERT INTO agent_versions (org_id, agent_id, version, system_instructions, "
+                "model, uses_connection, connection_id) VALUES (:o, :a, 1, 'x', 'm', true, :c)"
+            ),
+            {"o": org, "a": agent, "c": connection},
+        )
+    cfg = alembic_config(migrated_url)
+    command.downgrade(cfg, "0020")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM integrations")).scalar_one() == 0
+        assert conn.execute(text("SELECT count(*) FROM agent_versions")).scalar_one() == 1
+    command.upgrade(cfg, "head")
+    engine.dispose()

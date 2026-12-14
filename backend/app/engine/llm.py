@@ -55,6 +55,12 @@ class LLMResponse:
     provider_state: Any = None
 
 
+@dataclass(frozen=True)
+class ModelInfo:
+    id: str  # what an agent's `model` must be
+    name: str  # what people call it
+
+
 class LLMClient(Protocol):
     async def complete(
         self,
@@ -84,22 +90,58 @@ def tool_message(results: list[dict[str, Any]]) -> Message:
     return {"role": "tool", "results": results}
 
 
-def get_llm_client(provider: LLMProvider) -> LLMClient:
-    """Build the client for a provider, or raise LLMError if it cannot be used."""
+class ProviderClient(LLMClient, Protocol):
+    """A provider's own client: besides answering, it can say which models its key may use."""
+
+    async def list_models(self) -> list[ModelInfo]: ...
+
+
+CONNECT_FIRST = (
+    "Connect an AI provider to run agents. An owner or admin can do this in the Integrations tab; "
+    "then choose it in the agent's settings."
+)
+
+
+def provider_client(
+    provider: LLMProvider, api_key: str, *, key_name: str, timeout_seconds: float | None = None
+) -> ProviderClient:
+    """The client for a provider, using this key. `key_name` is how messages refer to the key."""
     settings = get_settings()
     if provider.value not in settings.enabled_llm_providers:
         raise LLMError(f"The {provider.value} provider is not enabled on this platform.")
     if provider is LLMProvider.GEMINI:
         from app.engine.gemini import GeminiClient
 
-        if settings.gemini_api_key is None:
-            raise LLMError("The Gemini provider is not configured (GEMINI_API_KEY is not set).")
-        from app.engine.provider_limiter import LimitedLLM, ProviderLimiter
-
-        gemini = GeminiClient(
-            api_key=settings.gemini_api_key.get_secret_value(),
+        return GeminiClient(
+            api_key=api_key,
+            key_name=key_name,
             base_url=settings.gemini_base_url,
-            timeout=settings.llm_timeout_seconds,
+            timeout=timeout_seconds or settings.llm_timeout_seconds,
         )
-        return LimitedLLM(gemini, provider.value, ProviderLimiter.from_settings(settings))
     raise LLMError(f"The {provider.value} provider is not implemented yet.")
+
+
+def limited(client: LLMClient, provider: LLMProvider, *, scope: str | None = None) -> LLMClient:
+    """The client, made to respect the provider's limits. `scope` is the connection it uses."""
+    from app.engine.provider_limiter import LimitedLLM, ProviderLimiter
+
+    limiter = ProviderLimiter.from_settings(get_settings())
+    return LimitedLLM(client, provider.value, limiter, scope=scope)
+
+
+def platform_key(provider: LLMProvider) -> str | None:
+    """The platform's own key for this provider, if it has one that organizations may use."""
+    settings = get_settings()
+    if provider is not LLMProvider.GEMINI or provider.value not in settings.enabled_llm_providers:
+        return None
+    if settings.gemini_api_key is None or not settings.platform_ai_key_shared:
+        return None
+    return settings.gemini_api_key.get_secret_value()
+
+
+def get_llm_client(provider: LLMProvider) -> LLMClient:
+    """The client that uses the platform's own key, or LLMError if that cannot be used."""
+    key = platform_key(provider)
+    if key is None:
+        raise LLMError(CONNECT_FIRST)
+    return limited(provider_client(provider, key, key_name="the platform's API key"), provider)

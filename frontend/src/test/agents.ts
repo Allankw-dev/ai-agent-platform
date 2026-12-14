@@ -2,6 +2,8 @@ import { OrgProvider } from "@/features/orgs/org-context";
 import type {
   AgentListItem,
   AgentRead,
+  AiStatus,
+  Integration,
   OrgRole,
   Organization,
   ToolInfo,
@@ -91,6 +93,9 @@ export function version(number: number, overrides: Partial<VersionRead> = {}): V
     id: `ver-${number}`,
     version: number,
     provider: "gemini",
+    uses_connection: false,
+    connection_id: null,
+    connection_name: null,
     model: "gemini-3-flash-preview",
     change_note: null,
     created_by_id: "user-me",
@@ -150,3 +155,33 @@ export const pageOf = <T>(items: T[], total = items.length) => ({
   limit: 20,
   offset: 0,
 });
+
+/** Whether agents can run: by default this server's own key may be used, as in development. */
+export const AI_STATUS = "GET /organizations/org-1/ai-status";
+export const PLATFORM_KEY: AiStatus = { platform_key: true, connected: false };
+export const NOTHING_CONNECTED: AiStatus = { platform_key: false, connected: false };
+export const OWN_KEY: AiStatus = { platform_key: false, connected: true };
+
+/** An AI provider the organization connected with its own key. */
+export function aiConnection(overrides: Partial<Integration> = {}): Integration {
+  return {
+    id: "ai-1",
+    provider: "gemini",
+    name: "Our Gemini",
+    status: "active",
+    config: {},
+    has_credential: true,
+    credential_set_by_id: "u-1",
+    credential_set_by_name: "Ada Admin",
+    credential_updated_at: "2026-12-14T10:00:00Z",
+    created_at: "2026-12-14T09:00:00Z",
+    updated_at: "2026-12-14T09:00:00Z",
+    ...overrides,
+  };
+}
+
+/** What the agent form asks for: this server shares its key and nothing is connected. */
+export const NO_AI_CONNECTIONS = {
+  [AI_STATUS]: PLATFORM_KEY,
+  "GET /organizations/org-1/integrations": { items: [], total: 0, limit: 100, offset: 0 },
+};

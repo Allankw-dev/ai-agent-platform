@@ -37,7 +37,7 @@ service must publish its changes or buy a commercial licence.
 
 ## Goals
 
-- A new user finishes a useful run **within five minutes** of signing up, without an AI key.
+- A new user finishes a useful run **within five minutes** of connecting an AI provider.
 - No customer can cost more than the plan allows.
 - The self-hosted edition is the full product, not a cut-down one.
 
@@ -57,15 +57,16 @@ Public beta comes **before** billing: people have to find it useful before a pri
 
 1. **Finish 6D.** Approval notifications (ids and names only), the separate-approver setting, and
    retries for read-only tools. **Built.**
-2. **Own AI key and trial.** An organization can store its own Gemini key in the existing vault.
-   New confirmed accounts get a small one-time trial on the platform's key, with a platform-wide
-   daily spending ceiling. Today every run spends the platform's single key.
+2. **Own AI provider.** Organizations connect their own AI account, with the provider they choose.
+   Design and steps in `docs/ai-connections-design.md`: A (Gemini) is built; B (OpenRouter, Groq,
+   Mistral, DeepSeek and others) comes next. There is no free trial for now.
 3. **First five minutes.** A starter gallery, guided setup, and an Activity screen showing the
    record of actions and approvals. Templates use only tools that exist: for example a daily Slack
    summary, an API or website check that reports to Slack, and a reply drafter. Approval pages must
    work well on a phone.
 4. **Open release and public beta.** Domain, licence files, contribution agreement,
-   self-hosting guide, production deployment, backup and restore test, privacy policy and terms,
+   self-hosting guide, production deployment, a load test with fake AI replies (and fixes for what
+   it shows to be slow), backup and restore test, privacy policy and terms,
    and a public page for each template so people can find it through search.
 5. **Plans and billing** (below).
 6. **What users ask for next.** Likely evaluations (6E), monitoring (6F), conversations (6G), more
@@ -78,7 +79,7 @@ Amounts are decided during the beta, from measured cost per run.
 | | Free | Pro | Team | Self-hosted |
 | --- | --- | --- | --- | --- |
 | For | One person trying it | One person relying on it | A company | Anyone who runs servers |
-| AI use | Own key, plus the trial | Included up to a hard cap, or own key | Same, larger | Own key |
+| AI use | Own key | Included up to a hard cap, or own key | Same, larger | Own key |
 | Schedules and webhooks | Limited | Yes | Yes | Yes |
 | Members | 1 | A few | Many | Unlimited |
 | History kept | Short | Longer | Longest | Their choice |
@@ -115,7 +116,8 @@ The last one decides whether to spend more on reach.
   Switzerland. Check the current terms; the hosted service should use a billing-enabled key.
 - **Self-hosting needs Supabase for sign-in.** Running Supabase's own open-source auth server must
   be tested before claiming that no hosted account is required.
-- **Trial abuse.** One trial per confirmed address, rate limits and the daily ceiling.
+- **No free trial** means a new user needs an AI key before the first run. Google AI Studio gives one
+  without a card; watch in the beta whether people stop at that step.
 - **Support load** from self-hosters. Community support by default; paid support is separate.
 - **Payments outside Africa.** Whether a merchant-of-record service accepts the owner's country is
   unconfirmed.
