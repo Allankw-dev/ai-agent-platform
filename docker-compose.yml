@@ -126,7 +126,8 @@ services:
       # From your .env (Compose reads it automatically). Both are safe to expose to the browser.
       NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
-      WATCHPACK_POLLING: "true"
+      # How often to look for changed files. Uses some CPU; 0 switches it off (fine on Linux).
+      WATCH_POLL_MS: ${WATCH_POLL_MS:-1000}
     ports:
       - "${WEB_PORT:-3000}:3000"
     volumes:
