@@ -83,7 +83,7 @@ queue_unavailable` (see "If something fails").
 | The model sneaks in a different action | After the pause the model is not asked again before the approved action runs. |
 | A worker dies mid-action | The run fails saying plainly that it is **unknown whether the action happened**, and it is not retried. A worker that dies *before* the action began is replaced and the action runs once; one that dies *after* it finished is replaced and the recorded result is used, not a second run (see `docs/engine.md`, "Crash recovery"). |
 | A run waits for days | A run waiting for a person has no worker and no heartbeat to lose; only a running run can be mistaken for a dead one. |
-| Nobody ever decides | Expiry stops the run. Expiry is applied whenever runs or approvals are read or decided. |
+| Nobody ever decides | Expiry stops the run. Expiry is applied whenever runs, approvals or usage are read, an approval is decided, or a run is started. |
 | A secret in an approval | Approvals hold only the arguments the agent chose. Credentials are added by the platform when the action runs, never stored with the approval, and the audit log records who and when, not the arguments or the note. |
 
 ## If something fails

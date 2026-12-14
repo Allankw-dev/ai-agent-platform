@@ -26,6 +26,7 @@ from app.schemas.quota import (
     UsageRead,
     UsageToday,
 )
+from app.services import approvals as approval_service
 from app.services import audit
 from app.services import run_controls as run_control_service
 
@@ -250,6 +251,7 @@ def _audit_view(limits: EffectiveOrgLimits) -> dict[str, object]:
 
 
 async def usage(session: AsyncSession, ctx: OrgContext, days: int) -> UsageRead:
+    await approval_service.sweep(session, ctx)  # an expired approval's run reserves nothing
     limits = await effective_org_limits(session, ctx.org_id)
     today_start = quota_repo.day_start()
     since = today_start - timedelta(days=days - 1)

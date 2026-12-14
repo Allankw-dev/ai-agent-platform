@@ -21,6 +21,7 @@ async def change_role(
 ) -> OrgRole:
     if target_user_id == ctx.user.id:
         raise ApiError(403, "cannot_change_own_role", "You cannot change your own role.")
+    await member_repo.lock_org_members(session, ctx.org_id)  # before reading: see count_owners
     target = await member_repo.get(session, ctx.org_id, target_user_id)
     if target is None:
         raise _NOT_FOUND
@@ -50,6 +51,7 @@ async def change_role(
 
 async def remove_member(session: AsyncSession, ctx: OrgContext, target_user_id: uuid.UUID) -> None:
     """Remove a member, or let someone leave (removing themselves)."""
+    await member_repo.lock_org_members(session, ctx.org_id)  # before reading: see count_owners
     target = await member_repo.get(session, ctx.org_id, target_user_id)
     if target is None:
         raise _NOT_FOUND

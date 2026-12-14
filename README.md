@@ -1,14 +1,13 @@
 # AI Agent Platform
 
 A multi-tenant SaaS where businesses create AI agents that do real work (send Slack messages, call
-APIs, open GitHub issues, draft emails) through controlled integrations, with humans approving
-anything sensitive.
+HTTP APIs) through controlled integrations, with humans approving anything sensitive.
 
 ## How it works
 
 1. **Create an agent**: name, instructions, a model (Gemini today; the engine is provider-agnostic), and
    the tools it may use.
-2. **Run it**: manually, from the playground, or later on a schedule or webhook.
+2. **Run it**: by hand, through the API with an API key, on a schedule, or from a signed webhook.
 3. **The engine loops**: the model asks to use a tool, the platform validates the request, checks
    permissions and policy, runs it, and feeds the result back until the task is done or a limit hits.
 4. **Approvals**: sensitive actions pause the run until a person approves or rejects.
@@ -41,12 +40,13 @@ docker compose up -d --force-recreate api worker
 ## Status
 
 Phases 1 (foundation), 2 (accounts, organizations, roles, invitations), 3 (agents, engine, runs)
-and 4 (tools and approvals) are complete. Phase 5 (run reliability and quotas) is in progress: 5A (a live event log and
-streaming for runs), 5B (organization limits, daily quotas, usage and provider limits) 5C (crash
-recovery: a lost worker's runs are taken over and finished, no action is ever carried out twice)
+and 4 (tools and approvals) are complete. Phase 5 (run reliability and quotas) is built: 5A (a live event log and
+streaming for runs), 5B (organization limits, daily quotas, usage and provider limits), 5C (crash
+recovery: a lost worker's runs are taken over and finished, no action is ever carried out twice),
 5D (error reporting and traces that never carry what a person typed, and an audit-coverage
 check) and 5E (an emergency stop that cancels every open run of an organization and refuses new
-ones until resumed) are built. See `CLAUDE.md` for conventions and commands,
+ones until resumed). Phase 6 is in progress: 6A (deployments), 6B (API keys), 6C (schedules) and the
+webhooks part of 6D are built. See `CLAUDE.md` for conventions and commands,
 and `docs/` for the architecture, ER diagram and the design of each phase.
 
 ## Structure

@@ -205,6 +205,10 @@ async def create_run(
             f"The {version.provider.value} provider is not configured on this platform.",
         )
 
+    # An approval nobody decided in time must not hold quota. Runs started by a schedule or a
+    # webhook may have nobody reading pages, so the clock is checked here too, before the lock.
+    await approval_service.sweep(session, ctx)
+
     # The organization's limits are checked and this run's share reserved under one lock, in the
     # same transaction that inserts the run, so simultaneous starts cannot exceed them.
     reservation = await quota_service.reserve_for_run(

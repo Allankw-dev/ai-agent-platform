@@ -18,6 +18,11 @@ describe("Landing page", () => {
     }
   });
 
+  it("promises only what the product does today", () => {
+    const { container } = render(<Home />);
+    expect(container).not.toHaveTextContent(/GitHub|Gmail|retry the ones that failed|playground/);
+  });
+
   it("links to the sections and the status page, and every link has a target", () => {
     render(<Home />);
     expect(screen.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/register");

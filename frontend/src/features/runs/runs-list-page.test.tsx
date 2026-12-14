@@ -98,6 +98,16 @@ describe("RunsListPage", () => {
     expect(screen.getByText("1 run match, newest first.")).toBeInTheDocument();
   });
 
+  it("can show only the runs that wait for a person", async () => {
+    routeApi({ [`GET ${RUNS}`]: pageOf(RUN_LIST), [AGENTS]: AGENT_LIST });
+    renderList();
+    await screen.findByRole("link", { name: "Business helper" });
+    await userEvent
+      .setup()
+      .selectOptions(screen.getByLabelText("Filter by status"), "Waiting for approval");
+    await waitFor(() => expect(runQueries().at(-1)).toMatchObject({ status: "awaiting_approval" }));
+  });
+
   it("filters by agent, choosing from the organization's agents", async () => {
     routeApi({
       [`GET ${RUNS}`]: ({ query }: Call) =>

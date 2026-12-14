@@ -394,9 +394,8 @@ export function AgentForm({
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Approvals are not available yet. Until they are, a tool marked as needing approval is
-            skipped when the agent tries to use it
-            {anyApproval ? " (you have chosen at least one)" : ""}.
+            When the agent wants to use a tool that needs approval, the run pauses until someone
+            approves or rejects it{anyApproval ? " (you have chosen at least one)" : ""}.
           </p>
         </CardContent>
       </Card>

@@ -103,9 +103,12 @@ describe("AgentForm", () => {
     expect(screen.getByText("(always, for sensitive tools)")).toBeInTheDocument();
   });
 
-  it("explains that approvals are not available yet", async () => {
+  it("explains that a run waits for a person when a tool needs approval", async () => {
     renderForm();
-    expect(await screen.findByText(/Approvals are not available yet/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/the run pauses until someone approves or rejects it/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/not available yet/)).not.toBeInTheDocument();
   });
 
   it("submits the values the user entered", async () => {
