@@ -69,6 +69,9 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
   `DATA_COLLECTION` in `core/observability.py` switches every Sentry data category off: do not loosen
   it, and re-read the SDK's defaults when upgrading it (version 3 changed them to collect nearly
   everything). `tests/test_observability.py` plants secrets and fails if any gets out.
+- The Activity page shows chosen fields of the audit log (`services/activity.py`): never pass an entry's
+  `details`, an email address or an IP address through. A new audit action needs a sentence there (see
+  `docs/activity.md`; a test fails without one).
 - Every write endpoint must reach `audit.record` (`tests/test_audit_coverage.py` enforces it).
 - Tools that need no approval must be **read-only**: crash recovery runs an interrupted one again.
   Anything that changes something outside must need approval (be `is_sensitive`), so it is never
@@ -113,4 +116,5 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
       [x] B shared client (built, awaiting acceptance), [ ] C OpenAI, [ ] D Anthropic)
 - [ ] First five minutes (step 3 of `docs/product-plan.md`). Design in `docs/first-five-minutes-design.md`,
       approved. [x] A connecting and choosing a model (built, awaiting acceptance), [x] B starter agents,
-      guided setup and Try it (built, awaiting acceptance), [ ] C Activity, [ ] D menu and phone
+      guided setup and Try it (built, awaiting acceptance), [x] C Activity (built,
+      awaiting acceptance), [ ] D menu and phone

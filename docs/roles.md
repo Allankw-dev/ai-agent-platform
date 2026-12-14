@@ -25,6 +25,7 @@ grants nothing inside organizations today.
 | Emergency stop: cancel every open run and refuse new ones, and resume | yes | yes | no | no |
 | See approval requests and their exact arguments | yes | yes | yes | no |
 | Approve or reject an agent's action | yes | yes | no | no |
+| See activity: what agents did and who allowed it | yes | yes | yes | no |
 | See the approval settings (Slack alerts, separate approver) | yes | yes | yes | no |
 | Change the approval settings and send a test alert | yes | yes | no | no |
 | See which integrations exist (never their secrets) | yes | yes | yes | no |

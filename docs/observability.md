@@ -4,7 +4,7 @@ Three separate things, for three separate questions.
 
 | Question | Where to look |
 | --- | --- |
-| Who changed what in my organization? | The **audit log** (always on, in the database). |
+| Who changed what in my organization? | The **Activity** page, which reads the audit log (always on, in the database; see `docs/activity.md`). |
 | Why did the platform fail? | **Sentry** errors, when `SENTRY_DSN` is set. |
 | Where did the time go in a run? | **Traces** (OpenTelemetry), when an endpoint is set. |
 

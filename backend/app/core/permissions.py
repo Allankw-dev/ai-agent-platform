@@ -35,6 +35,7 @@ class Permission(enum.StrEnum):
     RUNS_STOP = "runs:stop"  # emergency stop: cancel every open run and refuse new ones; resume
     APPROVALS_VIEW = "approvals:view"  # see approval requests and their exact arguments
     APPROVALS_DECIDE = "approvals:decide"  # approve or reject an agent's action
+    ACTIVITY_VIEW = "activity:view"  # what agents did and who allowed it
     INTEGRATIONS_VIEW = "integrations:view"  # list integrations (never their secrets)
     INTEGRATIONS_MANAGE = "integrations:manage"  # add, edit, delete; save or remove a secret
     USAGE_VIEW = "usage:view"  # token and cost totals, and where they went
@@ -71,6 +72,8 @@ GRANTS: dict[Permission, frozenset[OrgRole]] = {
     # needs a signed-in person's token.
     Permission.APPROVALS_VIEW: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
     Permission.APPROVALS_DECIDE: frozenset({OrgRole.OWNER, OrgRole.ADMIN}),
+    # It shows approvals and who changed what, so the same people who may see approvals.
+    Permission.ACTIVITY_VIEW: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),
     # Developers can see which integrations exist (to pick one for an agent's tool) but cannot
     # change them or their secrets. Members cannot see them at all.
     Permission.INTEGRATIONS_VIEW: frozenset({OrgRole.OWNER, OrgRole.ADMIN, OrgRole.DEVELOPER}),

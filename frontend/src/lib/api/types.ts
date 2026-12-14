@@ -73,6 +73,44 @@ export type ToolInfo = {
   timeout_seconds: number;
 };
 
+/** The three parts of the Activity page. */
+export type ActivityAbout = "approvals" | "runs" | "settings";
+
+export type ActivityThing = {
+  id: string;
+  name: string | null;
+  /** Whether there is still something to open. */
+  exists: boolean;
+};
+
+/** One line of the Activity page. */
+export type ActivityItem = {
+  id: string;
+  at: string;
+  action: string;
+  /** Who did it. Null when no person did, or when the log no longer knows who it was. */
+  person: string | null;
+  agent: ActivityThing | null;
+  /** What else it is about: a connection, a deployment, a schedule, a webhook or a person. */
+  subject: ActivityThing | null;
+  tool_key: string | null;
+  tool_name: string | null;
+  run_id: string | null;
+  approval_id: string | null;
+  trigger: RunTrigger | null;
+  version: number | null;
+  role: OrgRole | null;
+  /** An approval that still needs a decision. */
+  waiting: boolean;
+  has_note: boolean;
+};
+
+export type ActivityPage = {
+  items: ActivityItem[];
+  /** Send it back as `before` to read on. Null at the end. */
+  next: string | null;
+};
+
 /** How far an organization has come with its first agent. */
 export type SetupStatus = {
   ai_ready: boolean;

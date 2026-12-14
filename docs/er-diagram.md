@@ -63,7 +63,7 @@ erDiagram
     conversations { uuid id PK; uuid agent_id FK; uuid user_id FK }
     messages { uuid id PK; uuid conversation_id FK; string role; jsonb content }
     usage_records { uuid id PK; uuid run_id FK; string model; int input_tokens; int output_tokens; numeric cost_usd }
-    audit_logs { uuid id PK; uuid org_id FK; uuid actor_user_id FK; string action }
+    audit_logs { uuid id PK; uuid org_id FK; uuid actor_user_id FK; string actor_name; string action }
 ```
 
 Later phases add: `workflows`, `workflow_versions`, `triggers`,
