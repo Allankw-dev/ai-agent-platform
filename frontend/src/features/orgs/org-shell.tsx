@@ -125,7 +125,8 @@ export function OrgShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
         <RunsStoppedBanner orgId={org.id} role={org.role} />
-        <ConnectAiBanner orgId={org.id} role={org.role} />
+        {/* On the Overview the setup guide says it, as its first step. */}
+        {pathname !== `/orgs/${org.id}` && <ConnectAiBanner orgId={org.id} role={org.role} />}
         {children}
       </div>
     </OrgProvider>

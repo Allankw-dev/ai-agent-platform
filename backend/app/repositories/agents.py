@@ -23,6 +23,20 @@ async def get(
     return await session.scalar(statement)
 
 
+async def newest_runnable_id(session: AsyncSession, org_id: uuid.UUID) -> uuid.UUID | None:
+    """The agent created last, of those that can be run."""
+    return await session.scalar(
+        select(Agent.id)
+        .where(
+            Agent.org_id == org_id,
+            Agent.deleted_at.is_(None),
+            Agent.status.in_((AgentStatus.DRAFT, AgentStatus.ACTIVE)),
+        )
+        .order_by(Agent.created_at.desc())
+        .limit(1)
+    )
+
+
 async def list_with_current_version(
     session: AsyncSession,
     org_id: uuid.UUID,

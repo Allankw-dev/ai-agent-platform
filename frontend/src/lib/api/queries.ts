@@ -50,6 +50,7 @@ import type {
   RunRead,
   RunStatus,
   RunStop,
+  SetupStatus,
   ToolInfo,
   Usage,
   UserProfile,
@@ -79,6 +80,7 @@ export const keys = {
   // Under "integrations", so that changing a connection or its key refreshes these too.
   aiStatus: (orgId: string) => ["integrations", orgId, "ai-status"] as const,
   connectionModels: (orgId: string, id: string) => ["integrations", orgId, "models", id] as const,
+  setup: (orgId: string) => ["setup", orgId] as const,
   schedules: (orgId: string) => ["schedules", orgId] as const,
   scheduleList: (orgId: string, filters: unknown) => ["schedules", orgId, "list", filters] as const,
   schedule: (orgId: string, id: string) => ["schedules", orgId, "one", id] as const,
@@ -481,17 +483,18 @@ function useFollowRun(
  * One run with its steps. It updates the moment something happens (live stream), and checks every
  * couple of seconds as a fallback while the stream is not connected, until the run has finished.
  */
-export function useRun(orgId: string, runId: string) {
-  const enabled = useEnabled();
+/** `runId` is null where no run is shown yet: then nothing is asked. */
+export function useRun(orgId: string, runId: string | null) {
+  const enabled = useEnabled() && runId !== null;
   const [live, setLive] = useState(false);
   const query = useQuery({
-    queryKey: keys.run(orgId, runId),
+    queryKey: keys.run(orgId, runId ?? ""),
     queryFn: () => apiFetch<RunDetail>(`/organizations/${orgId}/runs/${runId}`),
     enabled,
     refetchInterval: (q) =>
       isActiveRun(q.state.data?.status) ? (live ? RUN_SAFETY_POLL_MS : RUN_POLL_MS) : false,
   });
-  useFollowRun(orgId, runId, enabled && isActiveRun(query.data?.status), setLive);
+  useFollowRun(orgId, runId ?? "", enabled && isActiveRun(query.data?.status), setLive);
   return query;
 }
 
@@ -546,6 +549,17 @@ export function useAiStatus(orgId: string) {
     queryKey: keys.aiStatus(orgId),
     queryFn: () => apiFetch<AiStatus>(`/organizations/${orgId}/ai-status`),
     enabled,
+  });
+}
+
+/** How far the organization has come with its first agent. */
+export function useSetupStatus(orgId: string) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.setup(orgId),
+    queryFn: () => apiFetch<SetupStatus>(`/organizations/${orgId}/setup`),
+    enabled,
+    staleTime: 0, // it changes on other pages: coming back must show the step that was just done
   });
 }
 

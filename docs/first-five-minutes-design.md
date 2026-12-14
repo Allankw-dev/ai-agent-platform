@@ -79,6 +79,8 @@ be switched off. It is a real approval in the first session, not a simulation.
 - Progress is worked out from facts (a usable connection, an agent, a finished run), not stored, so it
   cannot be wrong. It disappears after the first successful run.
 - People who may not connect or create see who can, not a button that fails.
+- Connecting happens on the Integrations page, which then shows the way back to the setup or to the
+  starter the person came from.
 
 ### Try it
 - After creating, the agent page opens with a message box and an example already in it.

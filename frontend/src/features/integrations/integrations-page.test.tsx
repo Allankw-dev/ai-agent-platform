@@ -8,7 +8,7 @@ import type { Integration, OrgRole } from "@/lib/api/types";
 import { aiConnection } from "@/test/agents";
 import { apiError, apiFetch, callsTo, routeApi } from "@/test/api-mock";
 import { resetAuth } from "@/test/auth-mock";
-import { resetNavigation } from "@/test/next-navigation";
+import { nav, resetNavigation } from "@/test/next-navigation";
 import { renderWithQuery } from "@/test/render";
 
 vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationMock);
@@ -567,5 +567,29 @@ describe("AI providers", () => {
     await user.click(screen.getByRole("button", { name: "Edit settings of Our Gemini" }));
     expect(screen.getByLabelText("Address")).toBeDisabled();
     expect(screen.getByText(/Remove the saved key to change the address/)).toBeInTheDocument();
+  });
+});
+
+describe("the way back after connecting something", () => {
+  it.each([
+    ["setup=1", "Back to setting up your first agent", "/orgs/org-1"],
+    [
+      "starter=announcement",
+      "Back to Announcement writer",
+      "/orgs/org-1/agents/new?starter=announcement",
+    ],
+  ])("is offered for ?%s", async (search, label, href) => {
+    nav.search = new URLSearchParams(search);
+    routeApi({ [LIST]: page([]) });
+    renderAs("owner");
+    expect(await screen.findByRole("link", { name: label })).toHaveAttribute("href", href);
+  });
+
+  it.each(["", "starter=//evil.example"])("is not offered for ?%s", async (search) => {
+    nav.search = new URLSearchParams(search);
+    routeApi({ [LIST]: page([]) });
+    renderAs("owner");
+    await screen.findByText(/No AI provider is connected yet/);
+    expect(screen.queryByRole("link", { name: /^Back to/ })).not.toBeInTheDocument();
   });
 });

@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 import { ActionPreview } from "@/features/approvals/action-preview";
 
 describe("ActionPreview", () => {
+  it("shows a calculation without opening the exact data", () => {
+    render(<ActionPreview toolKey="utility.calculate" input={{ expression: "12 * 2150" }} />);
+    expect(screen.getByText("12 * 2150", { selector: "code" })).toBeVisible();
+  });
+
   describe("a Slack message", () => {
     const input = { channel: "C0123456789", text: "Deploy finished\nAll green" };
 

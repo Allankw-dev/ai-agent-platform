@@ -73,6 +73,15 @@ export type ToolInfo = {
   timeout_seconds: number;
 };
 
+/** How far an organization has come with its first agent. */
+export type SetupStatus = {
+  ai_ready: boolean;
+  /** The newest agent that can be run. */
+  agent_id: string | null;
+  /** An agent has finished a run successfully at least once. */
+  answered: boolean;
+};
+
 export type ToolAssignmentRead = {
   tool_key: string;
   name: string;

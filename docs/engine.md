@@ -134,8 +134,13 @@ Gemini notes:
 
 ## In the app
 
-- **Run an agent:** the agent's page has a "Run this agent" box (owners, admins and developers).
-  Starting a run opens its run page. Each attempt carries an `Idempotency-Key`, so a double click
+- **Guided setup:** until an agent has answered once, the Overview shows three steps: connect an AI
+  account, pick a starter agent, try it. `GET /organizations/{org}/setup` (any member) works the
+  progress out from what exists; nothing is stored.
+- **Try an agent:** the agent's page has a "Try it" box (owners, admins and developers). The answer
+  appears on the same page, and so does any approval, with the same rules and the same second question
+  as the approval's own page. The address then carries `?run=`, so a reload shows the run again.
+  Each attempt carries an `Idempotency-Key`, so a double click
   or a retry of the same message never starts two runs; editing the message makes a new key.
   Draft and active agents can run; a disabled agent says so instead of showing the box.
 - **Run page** (`/orgs/{org}/runs/{id}`): the message, the answer or the error, tokens, an

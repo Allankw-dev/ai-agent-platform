@@ -157,7 +157,7 @@ describe("RunsListPage", () => {
     routeApi({ [`GET ${RUNS}`]: pageOf([]), [AGENTS]: AGENT_LIST });
     renderList();
     expect(await screen.findByText("No runs yet")).toBeInTheDocument();
-    expect(screen.getByText(/use “Run this agent” to start one/)).toBeInTheDocument();
+    expect(screen.getByText(/use “Try it” to start one/)).toBeInTheDocument();
   });
 
   it("loads more", async () => {
