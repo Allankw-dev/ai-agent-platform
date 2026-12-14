@@ -1,12 +1,14 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/features/auth/auth-provider";
 import { apiFetch } from "@/lib/api-client";
 import { followRunEvents } from "@/lib/run-events";
 import type {
+  ActivityAbout,
+  ActivityPage,
   AiStatus,
   ConnectionModels,
   AgentConfigInput,
@@ -80,6 +82,7 @@ export const keys = {
   // Under "integrations", so that changing a connection or its key refreshes these too.
   aiStatus: (orgId: string) => ["integrations", orgId, "ai-status"] as const,
   connectionModels: (orgId: string, id: string) => ["integrations", orgId, "models", id] as const,
+  activity: (orgId: string, about: ActivityAbout | null) => ["activity", orgId, about] as const,
   setup: (orgId: string) => ["setup", orgId] as const,
   schedules: (orgId: string) => ["schedules", orgId] as const,
   scheduleList: (orgId: string, filters: unknown) => ["schedules", orgId, "list", filters] as const,
@@ -560,6 +563,22 @@ export function useSetupStatus(orgId: string) {
     queryFn: () => apiFetch<SetupStatus>(`/organizations/${orgId}/setup`),
     enabled,
     staleTime: 0, // it changes on other pages: coming back must show the step that was just done
+  });
+}
+
+/** What the agents did and who allowed it, newest first, a page at a time. */
+export function useActivity(orgId: string, about: ActivityAbout | null) {
+  const enabled = useEnabled();
+  return useInfiniteQuery({
+    queryKey: keys.activity(orgId, about),
+    queryFn: ({ pageParam }) =>
+      apiFetch<ActivityPage>(`/organizations/${orgId}/activity`, {
+        query: { about: about ?? undefined, before: pageParam },
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.next,
+    enabled,
+    staleTime: 0, // everything done on other pages adds to it
   });
 }
 

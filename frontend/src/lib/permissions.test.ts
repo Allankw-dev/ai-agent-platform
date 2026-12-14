@@ -10,6 +10,7 @@ import {
   canRunAgents,
   canManageMembers,
   canUpdateOrganization,
+  canViewActivity,
   canViewApprovals,
   canViewIntegrations,
   canViewUsage,
@@ -141,6 +142,13 @@ describe("usage and limits permissions (mirror of the API)", () => {
 });
 
 describe("approval permissions (mirror of the API)", () => {
+  it("whoever sees approvals sees activity", () => {
+    for (const role of ["owner", "admin", "developer"] as const) {
+      expect(canViewActivity(role)).toBe(true);
+    }
+    expect(canViewActivity("member")).toBe(false);
+  });
+
   it("owners, admins and developers see approvals; members do not", () => {
     for (const role of ["owner", "admin", "developer"] as const) {
       expect(canViewApprovals(role)).toBe(true);

@@ -76,5 +76,9 @@ export const canStopRuns = (role: OrgRole) => role === "owner" || role === "admi
 export const canViewApprovals = (role: OrgRole) =>
   role === "owner" || role === "admin" || role === "developer";
 
+/** See what agents did and who allowed it. Members cannot. */
+export const canViewActivity = (role: OrgRole) =>
+  role === "owner" || role === "admin" || role === "developer";
+
 /** Approve or reject an agent's action. */
 export const canDecideApprovals = (role: OrgRole) => role === "owner" || role === "admin";

@@ -80,6 +80,9 @@ class AuditLog(UUIDPrimaryKeyMixin, Base):
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # What that person was called at the time (never an email address), so the log still says who
+    # did it after they leave. Null for entries older than the column, and for the system's own.
+    actor_name: Mapped[str | None] = mapped_column(String(200))
     action: Mapped[str] = mapped_column(String(100))
     resource_type: Mapped[str] = mapped_column(String(100))
     resource_id: Mapped[str | None] = mapped_column(String(100))

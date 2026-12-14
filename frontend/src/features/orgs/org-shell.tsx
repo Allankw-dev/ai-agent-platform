@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api-client";
 import { useOrganization, usePendingApprovalCount } from "@/lib/api/queries";
 import {
   ROLE_LABELS,
+  canViewActivity,
   canViewApprovals,
   canViewIntegrations,
   canManageApiKeys,
@@ -66,6 +67,9 @@ export function OrgShell({ children }: { children: React.ReactNode }) {
             count: pending.data ?? 0,
           },
         ]
+      : []),
+    ...(canViewActivity(org.role)
+      ? [{ href: `/orgs/${org.id}/activity`, label: "Activity", exact: false }]
       : []),
     ...(canViewUsage(org.role)
       ? [{ href: `/orgs/${org.id}/usage`, label: "Usage", exact: false }]

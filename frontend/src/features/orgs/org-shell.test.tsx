@@ -183,6 +183,25 @@ describe("OrgShell", () => {
     expect(screen.queryByRole("link", { name: "Integrations" })).not.toBeInTheDocument();
   });
 
+  it.each(["owner", "admin", "developer"] as const)(
+    "has an Activity tab for a %s",
+    async (role) => {
+      nav.pathname = "/orgs/org-1/activity";
+      routeApi({ "GET /organizations/org-1": { ...ORG, role } });
+      renderWithQuery(<OrgShell>x</OrgShell>);
+      const tab = await screen.findByRole("link", { name: "Activity" });
+      expect(tab).toHaveAttribute("href", "/orgs/org-1/activity");
+      expect(tab).toHaveAttribute("aria-current", "page");
+    },
+  );
+
+  it("hides the Activity tab from members", async () => {
+    routeApi({ "GET /organizations/org-1": { ...ORG, role: "member" } });
+    renderWithQuery(<OrgShell>x</OrgShell>);
+    await screen.findByRole("link", { name: "Members" });
+    expect(screen.queryByRole("link", { name: "Activity" })).not.toBeInTheDocument();
+  });
+
   describe("the Approvals tab", () => {
     const PENDING = "GET /organizations/org-1/approvals";
     const waiting = (total: number) => ({ items: [], total, limit: 1, offset: 0 });

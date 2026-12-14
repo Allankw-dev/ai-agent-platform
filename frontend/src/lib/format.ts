@@ -6,6 +6,29 @@ export function formatDateTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : DATE_TIME.format(date);
 }
 
+const TIME = new Intl.DateTimeFormat("en", { timeStyle: "short" });
+
+/** "9:05 AM" in the viewer's time zone. Returns "" for an unparsable value. */
+export function formatTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : TIME.format(date);
+}
+
+/** "Today", "Yesterday", "Friday, December 12", or with the year if it is not this one. */
+export function formatDay(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  if (date.toDateString() === now.toDateString()) return "Today";
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date.toLocaleDateString("en", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
+}
+
 /**
  * The same moment on the clock of a named time zone ("Dec 7, 2026, 9:00 AM" in Africa/Nairobi).
  * Falls back to the viewer's own time zone if the zone is not one the browser knows.

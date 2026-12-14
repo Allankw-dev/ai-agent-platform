@@ -7,6 +7,7 @@ from app.core.errors import ApiError
 from app.core.permissions import Permission, can_assign, can_manage, has_permission
 from app.models.enums import OrgRole
 from app.repositories import members as member_repo
+from app.repositories import users as user_repo
 from app.services import audit
 
 _NOT_FOUND = ApiError(404, "member_not_found", "Member not found.")
@@ -64,6 +65,8 @@ async def remove_member(session: AsyncSession, ctx: OrgContext, target_user_id: 
     if target.role is OrgRole.OWNER and await member_repo.count_owners(session, ctx.org_id) <= 1:
         raise ApiError(409, "last_owner", "An organization must keep at least one owner.")
 
+    # Read while they are still a member: afterwards the database no longer shows them.
+    name = await user_repo.name_of(session, target_user_id)
     await member_repo.delete_member(session, ctx.org_id, target_user_id)
     await audit.record(
         session,
@@ -72,6 +75,6 @@ async def remove_member(session: AsyncSession, ctx: OrgContext, target_user_id: 
         action="member.left" if leaving else "member.removed",
         resource_type="user",
         resource_id=target_user_id,
-        details={"role": target.role.value},
+        details={"role": target.role.value, "name": name},
     )
     await session.commit()
