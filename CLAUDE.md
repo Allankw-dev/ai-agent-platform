@@ -89,6 +89,8 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - A model call goes through the provider limiter (`limited` in `engine/llm.py` wraps the client); a new
   provider's client must be wrapped the same way.
 - Delivering changes as zips: a zip cannot delete files, so list deleted or moved files explicitly.
+- People read **Connections**; the code, the API and page addresses keep `integration` on purpose.
+- Every organization page must fit a 360 px phone: add new ones to `frontend/e2e/phone.spec.ts`.
 - No decorative UI: every control must work.
 - Commit at logical milestones with clear messages.
 
@@ -117,4 +119,5 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - [ ] First five minutes (step 3 of `docs/product-plan.md`). Design in `docs/first-five-minutes-design.md`,
       approved. [x] A connecting and choosing a model (built, awaiting acceptance), [x] B starter agents,
       guided setup and Try it (built, awaiting acceptance), [x] C Activity (built,
-      awaiting acceptance), [ ] D menu and phone
+      awaiting acceptance), [x] D grouped menu and phone layout
+      (built, awaiting acceptance)

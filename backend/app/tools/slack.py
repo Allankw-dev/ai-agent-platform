@@ -45,7 +45,7 @@ _AUTH_REJECTED = "Slack rejected the saved bot token. An admin should save a new
 _RATE_LIMITED = "Slack is rate limiting this app. Try again later."
 _FRIENDLY_ERRORS = {
     "channel_not_found": (
-        "Slack cannot find that channel. Check the channel id on the integration."
+        "Slack cannot find that channel. Check the channel id on the connection."
     ),
     "not_in_channel": (
         "The Slack app is not in that channel. Invite it there first "
@@ -137,22 +137,22 @@ async def post_message(integration: ResolvedIntegration, channel: str, text: str
         config = SlackConfig.model_validate(integration.config)
     except ValidationError:
         raise ToolError(
-            "The integration's settings are invalid. An admin should review them."
+            "The connection's settings are invalid. An admin should review them."
         ) from None
     if not config.allowed_channels:
         raise ToolError(
-            "This integration does not allow any channels yet. An admin can list them in the "
-            "Integrations tab."
+            "This connection does not allow any channels yet. An admin can list them on the "
+            "Connections page."
         )
     if channel not in config.allowed_channels:
         raise ToolError(
-            f"The channel {channel} is not allowed by this integration. Allowed channels: "
+            f"The channel {channel} is not allowed by this connection. Allowed channels: "
             f"{', '.join(config.allowed_channels)}."
         )
     if not integration.secret:
         raise ToolError(
-            "This Slack integration has no bot token yet. An admin can add it in the "
-            "Integrations tab."
+            "This Slack connection has no bot token yet. An admin can add it on the "
+            "Connections page."
         )
 
     payload = json.dumps(
@@ -183,7 +183,7 @@ async def post_message(integration: ResolvedIntegration, channel: str, text: str
 async def send_message(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     final = prepare_arguments(arguments)  # idempotent, so safe even if the engine did it already
     if context.integrations is None:
-        raise ToolError("This tool is not connected to an integration.")
+        raise ToolError("This tool has no connection chosen.")
     integration = await context.integrations.resolve(
         context.tool_config.get("integration_id"), IntegrationProvider.SLACK
     )

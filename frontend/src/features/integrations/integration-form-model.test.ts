@@ -84,7 +84,7 @@ describe("fromIntegration", () => {
     expect(values.secret).toBe("");
   });
 
-  it("loads a Slack integration", () => {
+  it("loads a Slack connection", () => {
     const values = fromIntegration(
       integration({ provider: "slack", config: { allowed_channels: ["C0123456789"] } }),
     );

@@ -69,7 +69,7 @@ const principles = [
   "Organization data is isolated in the application and again in the database.",
   "Model-generated tool arguments are never trusted; they are validated against each tool's schema.",
   "No AI-generated code or shell commands are ever executed.",
-  "Integration credentials are encrypted and never returned by the API.",
+  "Saved keys and secrets are encrypted and never returned by the API.",
 ];
 
 export default function Home() {

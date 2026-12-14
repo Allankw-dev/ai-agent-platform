@@ -30,13 +30,13 @@ DELETED = "The AI connection this agent used was deleted. Choose another in the 
 
 def disabled(name: str) -> str:
     return (
-        f"The AI connection “{name}” is disabled. An admin can enable it in the Integrations tab."
+        f"The AI connection “{name}” is disabled. An admin can enable it on the Connections page."
     )
 
 
 def no_key(name: str) -> str:
     return (
-        f"The AI connection “{name}” has no key saved. An admin can add it in the Integrations tab."
+        f"The AI connection “{name}” has no key saved. An admin can add it on the Connections page."
     )
 
 

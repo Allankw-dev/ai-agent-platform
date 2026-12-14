@@ -165,10 +165,10 @@ function SettingsForm({
           </div>
           {options.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No Slack channel is ready yet. Add a Slack integration with a bot token and at least
+              No Slack channel is ready yet. Add a Slack connection with a bot token and at least
               one allowed channel under{" "}
               <Link href={`/orgs/${orgId}/integrations`} className="text-accent hover:underline">
-                Integrations
+                Connections
               </Link>
               .
             </p>

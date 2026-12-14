@@ -11,7 +11,7 @@ for how secrets are stored.
 
 ## Setting it up
 
-1. **Integrations tab:** add an *HTTP / API* integration. List the allowed hosts (one per line,
+1. **Connections** page:** add an *HTTP / API* integration. List the allowed hosts (one per line,
    such as `api.example.com`), say how the secret is sent (default `Authorization: Bearer <secret>`;
    leave the prefix empty for headers like `X-API-Key`), and optionally save the secret.
 2. **Agent form:** tick *HTTP GET*. Choose the integration (chosen for you if only one fits).

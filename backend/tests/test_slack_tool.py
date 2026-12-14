@@ -137,7 +137,7 @@ async def test_unicode_and_newlines_are_kept(send: Any, server: LocalHttpsServer
 async def test_a_channel_that_is_not_listed_is_refused_before_anything_is_sent(
     send: Any, server: LocalHttpsServer
 ) -> None:
-    with pytest.raises(ToolError, match="not allowed by this integration") as caught:
+    with pytest.raises(ToolError, match="not allowed by this connection") as caught:
         await send(message(channel=OTHER_CHANNEL))
     assert CHANNEL in str(caught.value)  # the model is told what it may use
     assert server.seen == []
@@ -435,7 +435,7 @@ async def test_without_integration_access_the_tool_says_so() -> None:
     handler = get_handler("slack.send_message")
     assert handler is not None
     bare = ToolContext(org_id=uuid.uuid4(), agent_id=uuid.uuid4(), run_id=uuid.uuid4())
-    with pytest.raises(ToolError, match="not connected to an integration"):
+    with pytest.raises(ToolError, match="has no connection chosen"):
         await handler(message(), bare)
 
 

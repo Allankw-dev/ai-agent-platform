@@ -67,7 +67,7 @@ function HttpPreview({ input }: { input: Record<string, unknown> }) {
         )}
       </dl>
       <p className="text-xs text-muted-foreground">
-        The platform adds the integration&apos;s saved credential when this runs. You do not see it
+        The platform adds the connection&apos;s saved credential when this runs. You do not see it
         here, and the agent never does.
       </p>
     </>

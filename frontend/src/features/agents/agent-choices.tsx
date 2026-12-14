@@ -42,18 +42,18 @@ export function IntegrationChoice({
   const gone = current !== "" && !chosen && !integrations.loading && !integrations.error;
 
   if (integrations.loading) {
-    return <p className="text-sm text-muted-foreground">Loading integrations…</p>;
+    return <p className="text-sm text-muted-foreground">Loading connections…</p>;
   }
   if (integrations.error) return <ErrorNotice error={integrations.error} />;
   if (options.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         {gone
-          ? `The ${label} integration chosen earlier is disabled or deleted. `
-          : `No active ${label} integration yet. `}
-        Add one in the{" "}
+          ? `The ${label} connection chosen earlier is disabled or deleted. `
+          : `No active ${label} connection yet. `}
+        Add one on the{" "}
         <Link href={integrationsHref} className="text-accent underline">
-          Integrations tab
+          Connections page
         </Link>
         , then come back and choose it here.
       </p>
@@ -62,7 +62,7 @@ export function IntegrationChoice({
   return (
     <div className="space-y-1.5">
       <label htmlFor={`tool-${tool.key}-integration`} className="text-sm font-medium">
-        Integration for {tool.name}
+        Connection for {tool.name}
       </label>
       <Select
         id={`tool-${tool.key}-integration`}
@@ -70,7 +70,7 @@ export function IntegrationChoice({
         value={chosen ? current : ""}
         onChange={(event) => onPick(event.target.value)}
       >
-        <option value="">Choose an integration…</option>
+        <option value="">Choose a connection…</option>
         {options.map((item) => (
           <option key={item.id} value={item.id}>
             {item.name}
@@ -80,7 +80,7 @@ export function IntegrationChoice({
       {chosen && <p className="text-xs text-muted-foreground">{describeSettings(chosen)}</p>}
       {gone && (
         <p className="text-xs text-danger">
-          The integration chosen earlier is disabled or deleted. Choose another.
+          The connection chosen earlier is disabled or deleted. Choose another.
         </p>
       )}
     </div>
@@ -126,9 +126,9 @@ export function ConnectionChoice({
       <p className="text-sm text-muted-foreground">
         {unusable && "The AI connection chosen earlier cannot be used right now. "}
         {deleted && "The AI connection this agent used was deleted. "}
-        Connect an AI provider to run agents. An owner or admin can do this in the{" "}
+        Connect an AI provider to run agents. An owner or admin can do this on the{" "}
         <Link href={integrationsHref} className="text-accent underline">
-          Integrations tab
+          Connections page
         </Link>
         .
       </p>

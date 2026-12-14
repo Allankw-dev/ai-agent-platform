@@ -24,7 +24,7 @@ from app.services import credentials as credential_service
 
 
 def _not_found() -> ApiError:
-    return ApiError(404, "integration_not_found", "Integration not found.")
+    return ApiError(404, "integration_not_found", "Connection not found.")
 
 
 def _name_taken(name: str) -> ApiError:
@@ -58,7 +58,7 @@ def _checked_config(provider: IntegrationProvider, raw: dict[str, Any]) -> dict[
         raise ApiError(
             422,
             "provider_not_supported",
-            f"The {provider.value} integration is not available yet.",
+            f"The {provider.value} connection is not available yet.",
         )
     try:
         return normalize_config(provider, raw)
@@ -230,5 +230,5 @@ async def remove_credential(
     if await integration_repo.get(session, ctx.org_id, integration_id) is None:
         raise _not_found()
     if not await credential_service.remove_secret(session, ctx, integration_id):
-        raise ApiError(404, "credential_not_found", "This integration has no saved secret.")
+        raise ApiError(404, "credential_not_found", "This connection has no saved secret.")
     await session.commit()

@@ -87,15 +87,15 @@ describe("run permissions (mirror of the API)", () => {
   });
 });
 
-describe("integration permissions (mirror of the API)", () => {
-  it("owners, admins and developers see integrations; members do not", () => {
+describe("connection permissions (mirror of the API)", () => {
+  it("owners, admins and developers see connections; members do not", () => {
     for (const role of ["owner", "admin", "developer"] as const) {
       expect(canViewIntegrations(role)).toBe(true);
     }
     expect(canViewIntegrations("member")).toBe(false);
   });
 
-  it("only owners and admins change integrations and their secrets", () => {
+  it("only owners and admins change connections and their secrets", () => {
     for (const role of ["owner", "admin"] as const) {
       expect(canManageIntegrations(role)).toBe(true);
     }

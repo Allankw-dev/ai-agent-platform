@@ -48,18 +48,18 @@ async def _checked_channel(session: AsyncSession, ctx: OrgContext, wanted: Slack
     """The channel to alert, once the integration is known to be able to post there."""
     row = await integration_repo.get_row(session, ctx.org_id, wanted.integration_id)
     if row is None or row.integration.provider is not IntegrationProvider.SLACK:
-        raise _invalid("Choose one of this organization's Slack integrations.")
+        raise _invalid("Choose one of this organization's Slack connections.")
     if row.integration.status is not IntegrationStatus.ACTIVE:
-        raise _invalid("That Slack integration is disabled. Enable it under Integrations first.")
+        raise _invalid("That Slack connection is disabled. Enable it under Connections first.")
     if not row.has_credential:
-        raise _invalid("That Slack integration has no bot token yet. Add it under Integrations.")
+        raise _invalid("That Slack connection has no bot token yet. Add it under Connections.")
     channel = wanted.channel.strip().upper()
     try:
         allowed = SlackConfig.model_validate(row.integration.config).allowed_channels
     except ValidationError:
         allowed = []
     if channel not in allowed:
-        raise _invalid("That channel is not on the Slack integration's list of allowed channels.")
+        raise _invalid("That channel is not on the Slack connection's list of allowed channels.")
     return channel
 
 

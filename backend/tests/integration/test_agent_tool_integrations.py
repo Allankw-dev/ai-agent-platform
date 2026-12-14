@@ -123,7 +123,7 @@ async def test_an_http_tool_without_an_integration_is_refused(
 ) -> None:
     response = await save(workspace, grant(**config))
     assert await error_code(response) == "integration_required"
-    assert "needs an integration" in response.json()["error"]["message"]
+    assert "needs a connection" in response.json()["error"]["message"]
 
 
 async def test_an_integration_that_does_not_exist_is_refused(workspace: Workspace) -> None:

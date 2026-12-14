@@ -241,7 +241,7 @@ describe("sameConfig", () => {
   });
 });
 
-describe("tools that need an integration", () => {
+describe("tools that need a connection", () => {
   const needs = (config: Record<string, unknown> = {}) => ({
     toolKey: "http.get",
     requiresApproval: false,
@@ -250,9 +250,9 @@ describe("tools that need an integration", () => {
     provider: "http" as const,
   });
 
-  it("is invalid until an integration is chosen", () => {
+  it("is invalid until a connection is chosen", () => {
     const errors = validateAgentForm(valid({ tools: [needs()] }), "create");
-    expect(errors.tools).toMatch(/Choose an integration/);
+    expect(errors.tools).toMatch(/Choose a connection/);
     expect(
       validateAgentForm(valid({ tools: [needs({ integration_id: "" })] }), "create").tools,
     ).toBeTruthy();
@@ -271,7 +271,7 @@ describe("tools that need an integration", () => {
     ]);
   });
 
-  it("does not ask for an integration for tools that need none", () => {
+  it("does not ask for a connection for tools that need none", () => {
     const plain = {
       toolKey: "utility.calculate",
       requiresApproval: false,
@@ -284,7 +284,7 @@ describe("tools that need an integration", () => {
     ).toBeUndefined();
   });
 
-  it("reads the chosen integration back from a saved agent", () => {
+  it("reads the chosen connection back from a saved agent", () => {
     const saved = agent({
       current_version: version(2, {
         tools: [
@@ -307,7 +307,7 @@ describe("tools that need an integration", () => {
     expect(sameConfig(toAgentConfig(values), toAgentConfig(valuesFromAgent(saved)))).toBe(true);
   });
 
-  it("treats a missing or non-text integration id as not chosen", () => {
+  it("treats a missing or non-text connection id as not chosen", () => {
     expect(integrationIdOf(needs())).toBe("");
     expect(integrationIdOf(needs({ integration_id: 5 }))).toBe("");
   });
@@ -323,7 +323,7 @@ describe("autoChooseIntegrations", () => {
   };
   const http = (id: string, status = "active") => ({ id, provider: "http" as const, status });
 
-  it("chooses the only fitting integration", () => {
+  it("chooses the only fitting connection", () => {
     expect(autoChooseIntegrations([needs], [http("a")])[0]?.config).toEqual({
       integration_id: "a",
     });
@@ -334,7 +334,7 @@ describe("autoChooseIntegrations", () => {
     expect(autoChooseIntegrations([needs], [http("a"), http("b")])).toEqual([needs]);
   });
 
-  it("ignores disabled integrations and other types", () => {
+  it("ignores disabled connections and other types", () => {
     const slack = { id: "s", provider: "slack" as const, status: "active" };
     expect(autoChooseIntegrations([needs], [http("a", "disabled"), slack])).toEqual([needs]);
     expect(autoChooseIntegrations([needs], [http("a", "disabled"), http("b")])[0]?.config).toEqual({

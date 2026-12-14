@@ -70,12 +70,12 @@ describe("who sees what", () => {
   it("shows members a notice and never calls the API", () => {
     renderAs("member");
     expect(
-      screen.getByText(/Only owners, admins and developers can see integrations/),
+      screen.getByText(/Only owners, admins and developers can see connections/),
     ).toBeInTheDocument();
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
-  it("lets developers see integrations but not change anything", async () => {
+  it("lets developers see connections but not change anything", async () => {
     routeApi({ [LIST]: page([withSecret()]) });
     renderAs("developer");
     expect(await screen.findByText("Team Slack")).toBeInTheDocument();
@@ -84,11 +84,11 @@ describe("who sees what", () => {
     expect(screen.getByText(/Secret saved by Ada Admin/)).toBeInTheDocument();
   });
 
-  it.each(["owner", "admin"] as const)("lets %ss manage integrations", async (role) => {
+  it.each(["owner", "admin"] as const)("lets %ss manage connections", async (role) => {
     routeApi({ [LIST]: page([withSecret()]) });
     renderAs(role);
     await screen.findByText("Team Slack");
-    expect(screen.getByRole("button", { name: "Add integration" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add connection" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Replace secret for Team Slack" }),
     ).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe("the list", () => {
   it("explains an empty list differently to managers and developers", async () => {
     routeApi({ [LIST]: page([]) });
     const { unmount } = renderAs("admin");
-    expect(await screen.findByText(/No integrations yet. Add one/)).toBeInTheDocument();
+    expect(await screen.findByText(/No connections yet. Add one/)).toBeInTheDocument();
     expect(screen.getByText(/No AI provider is connected yet. Connect one/)).toBeInTheDocument();
     unmount();
     renderAs("developer");
@@ -134,7 +134,7 @@ describe("the list", () => {
   });
 });
 
-describe("adding an integration", () => {
+describe("adding a connection", () => {
   it("sends the settings and the secret together, so neither is saved without the other", async () => {
     const user = userEvent.setup();
     routeApi({
@@ -142,7 +142,7 @@ describe("adding an integration", () => {
       [`POST ${BASE}`]: withSecret(),
     });
     renderAs("admin");
-    await user.click(await screen.findByRole("button", { name: "Add integration" }));
+    await user.click(await screen.findByRole("button", { name: "Add connection" }));
 
     await user.selectOptions(screen.getByLabelText("Type"), "slack");
     await user.type(screen.getByLabelText("Name"), "Team Slack");
@@ -150,7 +150,7 @@ describe("adding an integration", () => {
     const secretBox = screen.getByLabelText("Secret (optional)");
     expect(secretBox).toHaveAttribute("type", "password");
     await user.type(secretBox, SECRET);
-    await user.click(screen.getByRole("button", { name: "Add integration", hidden: false }));
+    await user.click(screen.getByRole("button", { name: "Add connection", hidden: false }));
 
     await waitFor(() => expect(callsTo("POST", BASE)).toHaveLength(1));
     const [, createOptions] = callsTo("POST", BASE)[0] as [string, { body: unknown }];
@@ -170,10 +170,10 @@ describe("adding an integration", () => {
     const user = userEvent.setup();
     routeApi({ [LIST]: page([]), [`POST ${BASE}`]: integration() });
     renderAs("owner");
-    await user.click(await screen.findByRole("button", { name: "Add integration" }));
+    await user.click(await screen.findByRole("button", { name: "Add connection" }));
     await user.type(screen.getByLabelText("Name"), "Weather API");
     await user.type(screen.getByLabelText("Allowed hosts"), "api.example.com");
-    await user.click(screen.getByRole("button", { name: "Add integration" }));
+    await user.click(screen.getByRole("button", { name: "Add connection" }));
     await waitFor(() => expect(callsTo("POST", BASE)).toHaveLength(1));
     const [, options] = callsTo("POST", BASE)[0] as [string, { body: { config: unknown } }];
     expect(options.body.config).toEqual({
@@ -188,8 +188,8 @@ describe("adding an integration", () => {
     const user = userEvent.setup();
     routeApi({ [LIST]: page([]) });
     renderAs("admin");
-    await user.click(await screen.findByRole("button", { name: "Add integration" }));
-    await user.click(screen.getByRole("button", { name: "Add integration" }));
+    await user.click(await screen.findByRole("button", { name: "Add connection" }));
+    await user.click(screen.getByRole("button", { name: "Add connection" }));
     expect(await screen.findByText(/at least 2 characters/)).toBeInTheDocument();
     expect(callsTo("POST", BASE)).toHaveLength(0);
   });
@@ -205,10 +205,10 @@ describe("adding an integration", () => {
       ),
     });
     renderAs("admin");
-    await user.click(await screen.findByRole("button", { name: "Add integration" }));
+    await user.click(await screen.findByRole("button", { name: "Add connection" }));
     await user.type(screen.getByLabelText("Name"), "Weather API");
     await user.type(screen.getByLabelText("Allowed hosts"), "http://x.com");
-    await user.click(screen.getByRole("button", { name: "Add integration" }));
+    await user.click(screen.getByRole("button", { name: "Add connection" }));
     expect(await screen.findByText(/is not a valid host name/)).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toBeInTheDocument(); // the form stays open
   });
@@ -224,10 +224,10 @@ describe("adding an integration", () => {
       ),
     });
     renderAs("admin");
-    await user.click(await screen.findByRole("button", { name: "Add integration" }));
+    await user.click(await screen.findByRole("button", { name: "Add connection" }));
     await user.type(screen.getByLabelText("Name"), "Team Slack");
     await user.type(screen.getByLabelText("Secret (optional)"), SECRET);
-    await user.click(screen.getByRole("button", { name: "Add integration" }));
+    await user.click(screen.getByRole("button", { name: "Add connection" }));
     expect(await screen.findByText(/CREDENTIAL_ENCRYPTION_KEY/)).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("Team Slack");
     expect(document.body.textContent).not.toContain(SECRET);
@@ -309,7 +309,7 @@ describe("secrets", () => {
   });
 });
 
-describe("changing an integration", () => {
+describe("changing a connection", () => {
   it("disables and re-enables it", async () => {
     const user = userEvent.setup();
     routeApi({
@@ -323,7 +323,7 @@ describe("changing an integration", () => {
     expect(options.body).toEqual({ status: "disabled" });
   });
 
-  it("offers Enable for a disabled integration", async () => {
+  it("offers Enable for a disabled connection", async () => {
     routeApi({ [LIST]: page([integration({ status: "disabled" })]) });
     renderAs("admin");
     expect(await screen.findByRole("button", { name: "Enable Team Slack" })).toBeInTheDocument();

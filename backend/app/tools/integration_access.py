@@ -75,15 +75,15 @@ def _tool_error(exc: IntegrationUnavailableError) -> ToolError:
     match exc.reason:
         case Unavailable.GONE:
             return ToolError(
-                "The integration for this tool no longer exists. Ask an admin to choose "
+                "The connection for this tool no longer exists. Ask an admin to choose "
                 "another in the agent's settings."
             )
         case Unavailable.WRONG_TYPE:
-            return ToolError("The integration for this tool is not the right type.")
+            return ToolError("The connection for this tool is not the right type.")
         case Unavailable.DISABLED:
             return ToolError(
-                f"The integration “{exc.name}” is disabled. An admin can enable it "
-                "in the Integrations tab."
+                f"The connection “{exc.name}” is disabled. An admin can enable it "
+                "on the Connections page."
             )
         case Unavailable.NO_VAULT:
             return ToolError(
@@ -110,7 +110,7 @@ class DatabaseIntegrationAccess:
             wanted = uuid.UUID(str(integration_id))
         except ValueError:
             raise ToolError(
-                "This tool is not connected to an integration. Ask an admin to choose one in "
+                "This tool has no connection chosen. Ask an admin to choose one in "
                 "the agent's settings."
             ) from None
 

@@ -17,6 +17,7 @@ import { useApproval } from "@/lib/api/queries";
 import type { Approval } from "@/lib/api/types";
 import { formatDateTime } from "@/lib/format";
 import { canDecideApprovals, canViewApprovals } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 
 export function ApprovalPage() {
   const org = useCurrentOrg();
@@ -79,7 +80,8 @@ function ApprovalView({
   const waiting = data.status === "pending";
 
   return (
-    <div className="max-w-3xl space-y-6">
+    // Room for the decision buttons, which stay at the bottom of a phone's screen.
+    <div className={cn("max-w-3xl space-y-6", waiting && mayDecide && "max-sm:pb-32")}>
       <BackLink orgId={orgId} />
 
       <div className="space-y-2">
@@ -127,7 +129,7 @@ function ApprovalView({
         </Card>
       )}
 
-      <DecisionPanel orgId={orgId} approval={data} mayDecide={mayDecide} />
+      <DecisionPanel orgId={orgId} approval={data} mayDecide={mayDecide} pinned />
 
       {!waiting && <Outcome approval={data} orgId={orgId} />}
     </div>

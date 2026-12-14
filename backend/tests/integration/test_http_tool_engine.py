@@ -165,7 +165,7 @@ async def test_a_host_the_admin_did_not_list_is_refused(
     )
     run = await run_agent(workspace, runtime_maker, llm, [grant(integration_id)])
     step = tool_step(run)
-    assert step["status"] == "failed" and "not allowed by this integration" in step["error"]
+    assert step["status"] == "failed" and "not allowed by this connection" in step["error"]
     assert server.seen == []
     assert llm.requests[1]["messages"][-1]["results"][0]["is_error"] is True
     assert run["status"] == "succeeded"  # the agent carried on and answered
@@ -315,7 +315,7 @@ async def test_an_agent_cannot_reach_a_different_integrations_hosts(
     await make_integration(workspace, hosts=(HOST,), name="Theirs")
     llm = ScriptedLLM(call_tools(get_call()), reply("ok"))
     run = await run_agent(workspace, runtime_maker, llm, [grant(mine)])
-    assert "not allowed by this integration" in tool_step(run)["error"]
+    assert "not allowed by this connection" in tool_step(run)["error"]
     assert server.seen == []
 
 
@@ -381,7 +381,7 @@ async def test_resolving_returns_settings_and_the_decrypted_secret(
 async def test_a_missing_or_malformed_integration_id_is_a_clear_error(
     workspace: Workspace, runtime_maker: Maker, bad: object
 ) -> None:
-    with pytest.raises(ToolError, match="not connected to an integration"):
+    with pytest.raises(ToolError, match="has no connection chosen"):
         await resolve(runtime_maker, workspace, bad)
 
 

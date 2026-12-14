@@ -25,7 +25,7 @@ docker compose up --build
 docker compose exec api alembic upgrade head
 ```
 
-To save integration secrets (Integrations tab), generate an encryption key once and put it in `.env`
+To save integration secrets (**Connections** page), generate an encryption key once and put it in `.env`
 as `CREDENTIAL_ENCRYPTION_KEY` (never commit it), then recreate the containers:
 
 ```

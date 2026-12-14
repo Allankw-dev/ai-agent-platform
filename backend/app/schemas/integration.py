@@ -173,7 +173,7 @@ def normalize_config(provider: IntegrationProvider, raw: dict[str, Any]) -> dict
         return CustomAiConfig.model_validate(raw).model_dump()
     if provider in AI_CONNECTIONS.values():
         return AiConfig.model_validate(raw).model_dump()
-    raise ValueError(f"The {provider.value} integration is not available yet.")
+    raise ValueError(f"The {provider.value} connection is not available yet.")
 
 
 def _secret_shape(value: SecretStr) -> SecretStr:

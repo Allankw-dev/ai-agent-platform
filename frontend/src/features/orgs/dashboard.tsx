@@ -24,7 +24,7 @@ export function Dashboard() {
         <CardHeader>
           <CardTitle className="text-xl">Create your first organization</CardTitle>
           <CardDescription>
-            An organization is your team&apos;s workspace. Agents, integrations and members all live
+            An organization is your team&apos;s workspace. Agents, connections and members all live
             inside one.
           </CardDescription>
           <div className="pt-4">

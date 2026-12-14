@@ -263,14 +263,14 @@ describe("AgentCreatePage, from a starter", () => {
 
   it("cannot create an agent that nothing can run, and says where to connect", async () => {
     open("reply-drafter", { [AI_STATUS]: NOTHING_CONNECTED });
-    const link = await screen.findByRole("link", { name: "Integrations tab" });
+    const link = await screen.findByRole("link", { name: "Connections page" });
     expect(link).toHaveAttribute("href", "/orgs/org-1/integrations?starter=reply-drafter");
     expect(screen.getByRole("button", { name: "Create and try it" })).toBeDisabled();
   });
 
   it("sends the person to connect Slack when the starter needs it, and back", async () => {
     open("announcement", {});
-    const link = await screen.findByRole("link", { name: "Integrations tab" });
+    const link = await screen.findByRole("link", { name: "Connections page" });
     expect(link).toHaveAttribute("href", "/orgs/org-1/integrations?starter=announcement");
     expect(screen.getByRole("button", { name: "Create and try it" })).toBeDisabled();
   });

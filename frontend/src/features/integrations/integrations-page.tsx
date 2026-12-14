@@ -30,7 +30,7 @@ export function IntegrationsPage() {
     return (
       <Card className="max-w-2xl">
         <CardContent className="p-6 text-sm text-muted-foreground">
-          Only owners, admins and developers can see integrations.
+          Only owners, admins and developers can see connections.
         </CardContent>
       </Card>
     );
@@ -51,8 +51,8 @@ const SECTIONS: Record<Kind, { title: string; about: string; add: string; empty:
   service: {
     title: "Other services",
     about: "Outside services that agents can use through their tools.",
-    add: "Add integration",
-    empty: "No integrations yet.",
+    add: "Add connection",
+    empty: "No connections yet.",
   },
 };
 
@@ -111,7 +111,7 @@ function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: bool
   return (
     <div className="max-w-3xl space-y-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Integrations</h2>
+        <h2 className="text-lg font-semibold">Connections</h2>
         <p className="text-sm text-muted-foreground">
           Connections to outside services. Keys and secrets are stored encrypted and can be replaced
           or removed, but never shown again.
@@ -121,11 +121,11 @@ function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: bool
 
       {!mayManage && (
         <Alert variant="info">
-          Only owners and admins can add or change integrations and their secrets.
+          Only owners and admins can add or change connections and their secrets.
         </Alert>
       )}
       <ErrorNotice error={integrations.error} />
-      {integrations.isPending && !integrations.error && <Spinner label="Loading integrations" />}
+      {integrations.isPending && !integrations.error && <Spinner label="Loading connections" />}
 
       {(["ai", "service"] as const).map((kind) => {
         const section = SECTIONS[kind];

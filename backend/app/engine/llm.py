@@ -101,7 +101,7 @@ class ProviderClient(LLMClient, Protocol):
 
 
 CONNECT_FIRST = (
-    "Connect an AI provider to run agents. An owner or admin can do this in the Integrations tab; "
+    "Connect an AI provider to run agents. An owner or admin can do this on the Connections page; "
     "then choose it in the agent's settings."
 )
 

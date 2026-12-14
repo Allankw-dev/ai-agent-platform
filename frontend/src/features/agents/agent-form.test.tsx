@@ -263,7 +263,7 @@ describe("AgentForm", () => {
     await waitFor(() => expect(screen.getByText("The server had a problem.")).toBeInTheDocument());
   });
 
-  describe("tools that need an integration", () => {
+  describe("tools that need a connection", () => {
     const stored = (overrides: Partial<Integration>): Integration => ({
       id: "int-1",
       provider: "http",
@@ -288,7 +288,7 @@ describe("AgentForm", () => {
       });
     }
 
-    it("offers only active integrations of the right type, with what they allow", async () => {
+    it("offers only active connections of the right type, with what they allow", async () => {
       withIntegrations([
         stored({ id: "int-1", name: "Weather API" }),
         stored({ id: "int-2", name: "Old API", status: "disabled" }),
@@ -298,22 +298,22 @@ describe("AgentForm", () => {
       const user = userEvent.setup();
       renderForm();
       await user.click(await screen.findByRole("checkbox", { name: "HTTP GET" }));
-      const choice = await screen.findByLabelText("Integration for HTTP GET");
+      const choice = await screen.findByLabelText("Connection for HTTP GET");
       const names = within(choice)
         .getAllByRole("option")
         .map((option) => option.textContent);
-      expect(names).toEqual(["Choose an integration…", "Weather API", "Maps API"]);
+      expect(names).toEqual(["Choose a connection…", "Weather API", "Maps API"]);
       await user.selectOptions(choice, "int-4");
       expect(screen.getByText("Allowed hosts: maps.example.com")).toBeInTheDocument();
     });
 
-    it("chooses the integration for you when only one fits", async () => {
+    it("chooses the connection for you when only one fits", async () => {
       withIntegrations([stored({})]);
       const user = userEvent.setup();
       renderForm();
       await screen.findByRole("checkbox", { name: "HTTP GET" });
       await user.click(screen.getByRole("checkbox", { name: "HTTP GET" }));
-      const choice = await screen.findByLabelText("Integration for HTTP GET");
+      const choice = await screen.findByLabelText("Connection for HTTP GET");
       await waitFor(() => expect(choice).toHaveValue("int-1"));
       await fillBasics(user);
       await user.click(screen.getByRole("button", { name: "Create agent" }));
@@ -352,17 +352,17 @@ describe("AgentForm", () => {
       expect(screen.queryByLabelText(/fails for a temporary reason/)).not.toBeInTheDocument();
     });
 
-    it("blocks saving until an integration is chosen when there are several", async () => {
+    it("blocks saving until a connection is chosen when there are several", async () => {
       withIntegrations([stored({ id: "int-1" }), stored({ id: "int-2", name: "Maps API" })]);
       const user = userEvent.setup();
       renderForm();
       await screen.findByRole("checkbox", { name: "HTTP GET" });
       await user.click(screen.getByRole("checkbox", { name: "HTTP GET" }));
-      const choice = await screen.findByLabelText("Integration for HTTP GET");
+      const choice = await screen.findByLabelText("Connection for HTTP GET");
       expect(choice).toHaveValue("");
       await fillBasics(user);
       await user.click(screen.getByRole("button", { name: "Create agent" }));
-      expect(await screen.findByText(/Choose an integration for each tool/)).toBeInTheDocument();
+      expect(await screen.findByText(/Choose a connection for each tool/)).toBeInTheDocument();
       expect(onSubmit).not.toHaveBeenCalled();
 
       await user.selectOptions(choice, "int-2");
@@ -370,14 +370,14 @@ describe("AgentForm", () => {
       expect(onSubmit.mock.calls[0]?.[0].tools[0]?.config).toEqual({ integration_id: "int-2" });
     });
 
-    it("points to the Integrations tab when there is nothing to choose", async () => {
+    it("points to the Connections page when there is nothing to choose", async () => {
       withIntegrations([stored({ id: "int-3", provider: "slack", config: {} })]);
       const user = userEvent.setup();
       renderForm();
       await screen.findByRole("checkbox", { name: "HTTP GET" });
       await user.click(screen.getByRole("checkbox", { name: "HTTP GET" }));
-      expect(await screen.findByText(/No active HTTP \/ API integration yet/)).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Integrations tab" })).toHaveAttribute(
+      expect(await screen.findByText(/No active HTTP \/ API connection yet/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Connections page" })).toHaveAttribute(
         "href",
         "/orgs/org-1/integrations",
       );
@@ -386,7 +386,7 @@ describe("AgentForm", () => {
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
-    it("warns when an agent's chosen integration has since been disabled or deleted", async () => {
+    it("warns when an agent's chosen connection has since been disabled or deleted", async () => {
       withIntegrations([stored({ id: "int-1", status: "disabled" })]);
       const saved = agent({
         current_version: version(2, {
@@ -408,7 +408,7 @@ describe("AgentForm", () => {
       expect(await screen.findByText(/chosen earlier is disabled or deleted/)).toBeInTheDocument();
     });
 
-    it("offers Slack integrations for the Slack tool, with their allowed channels", async () => {
+    it("offers Slack connections for the Slack tool, with their allowed channels", async () => {
       routeApi({
         "GET /tools": [CALCULATOR, HTTP_GET, SLACK_SEND],
         [LIST]: pageOf([
@@ -430,12 +430,12 @@ describe("AgentForm", () => {
       const user = userEvent.setup();
       renderForm();
       await user.click(await screen.findByRole("checkbox", { name: "Send Slack message" }));
-      const choice = await screen.findByLabelText("Integration for Send Slack message");
+      const choice = await screen.findByLabelText("Connection for Send Slack message");
       expect(
         within(choice)
           .getAllByRole("option")
           .map((option) => option.textContent),
-      ).toEqual(["Choose an integration…", "Team Slack", "Ops Slack"]);
+      ).toEqual(["Choose a connection…", "Team Slack", "Ops Slack"]);
       await user.selectOptions(choice, "int-6");
       expect(screen.getByText("Allowed channels: C0999999999, G0888888888")).toBeInTheDocument();
       const approval = screen.getByRole("checkbox", {
@@ -537,7 +537,7 @@ describe("choosing the AI provider", () => {
     });
     renderForm();
     expect(await screen.findByText(/Connect an AI provider to run agents/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Integrations tab" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Connections page" })).toHaveAttribute(
       "href",
       "/orgs/org-1/integrations",
     );

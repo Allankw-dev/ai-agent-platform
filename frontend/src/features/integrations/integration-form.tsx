@@ -265,7 +265,7 @@ export function IntegrationForm({
             : mode === "create"
               ? ai
                 ? "Connect"
-                : "Add integration"
+                : "Add connection"
               : "Save settings"}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>

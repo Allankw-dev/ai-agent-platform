@@ -68,7 +68,7 @@ describe("ActionPreview", () => {
 
     it("says the platform adds the credential and that the person never sees it", () => {
       render(<ActionPreview toolKey="http.request" input={input} />);
-      expect(screen.getByText(/adds the integration's saved credential/)).toBeInTheDocument();
+      expect(screen.getByText(/adds the connection's saved credential/)).toBeInTheDocument();
     });
 
     it("leaves out headers and body when there are none", () => {
