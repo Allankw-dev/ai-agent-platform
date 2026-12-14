@@ -1,7 +1,8 @@
 # Credentials and integrations
 
 An **integration** is a connection to an outside service: HTTP APIs, Slack, or an **AI provider**
-(`gemini` for now), whose secret is the organization's own key (see `docs/engine.md`, "Whose key a run
+(`gemini`, `openrouter`, `groq`, `mistral`, `deepseek`, or `custom_ai` for any other service by its
+`base_url`), whose secret is the organization's own key (see `docs/engine.md`, "Whose key a run
 uses"). Its non-secret
 settings live in `integrations.config`; its secret (an API key or bot token) is stored encrypted in
 `credentials`, one per integration. A secret can be **written but never read back**.
@@ -59,6 +60,8 @@ All under `/api/v1/organizations/{org_id}/integrations`:
    `app/tools/integration_access.py`, which hands the secret to a running tool call, or to
    `app/engine/connections.py` for a model call, in an object whose repr hides it. Tests read the
    source to enforce this. An AI key is sent only to its provider's address, never after a redirect.
+   The address of a `custom_ai` connection cannot change while a key is saved (409
+   `ai_address_locked`): otherwise whoever changes it could collect a key they cannot read.
 2. No response model has a field for a secret. Validation errors for the credential route drop the
    submitted value (FastAPI would otherwise echo it back as `input`).
 3. The audit log records who and when (`credential.added|replaced|removed`), never the value.

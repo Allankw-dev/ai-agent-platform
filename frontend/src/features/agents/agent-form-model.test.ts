@@ -5,6 +5,8 @@ import {
   autoChooseIntegrations,
   emptyFormValues,
   integrationIdOf,
+  modelFor,
+  providerOf,
   resolveConnection,
   sameConfig,
   toAgentConfig,
@@ -412,5 +414,35 @@ describe("the AI connection", () => {
     expect(validateAgentForm(valid({ connectionId: "" }), "edit").connectionId).toBe(
       "Choose an AI provider.",
     );
+  });
+});
+
+describe("the provider and its models", () => {
+  const groq = { id: "ai-2", provider: "groq" } as const;
+  const custom = { id: "ai-3", provider: "custom_ai" } as const;
+
+  it("comes from the chosen connection", () => {
+    expect(providerOf(valid({ connectionId: "ai-2" }), "ai-2", [groq])).toBe("groq");
+    expect(providerOf(valid({ connectionId: "ai-3" }), "ai-3", [groq, custom])).toBe("custom");
+    // This server's own key is a Gemini key.
+    expect(providerOf(valid({ provider: "groq" }), null, [groq])).toBe("gemini");
+  });
+
+  it("stays what it was while the connection is unknown or deleted", () => {
+    expect(providerOf(valid({ provider: "groq" }), "gone", undefined)).toBe("groq");
+    expect(providerOf(valid({ provider: "groq" }), "", [custom])).toBe("groq");
+  });
+
+  it("never carries a model over to a provider that does not have it", () => {
+    const values = valid({ provider: "gemini", model: "gemini-x" });
+    expect(modelFor(values, "gemini")).toBe("gemini-x");
+    expect(modelFor(values, "groq")).toBe("");
+    expect(modelFor(valid({ provider: "groq", model: "llama" }), "gemini")).toBe(DEFAULT_MODEL);
+  });
+
+  it("is sent to the API and read back", () => {
+    expect(toAgentConfig(valid({ provider: "groq" })).provider).toBe("groq");
+    const saved = agent({ current_version: version(1, { provider: "mistral" }) });
+    expect(valuesFromAgent(saved).provider).toBe("mistral");
   });
 });

@@ -103,12 +103,21 @@ CONNECT_FIRST = (
 
 
 def provider_client(
-    provider: LLMProvider, api_key: str, *, key_name: str, timeout_seconds: float | None = None
+    provider: LLMProvider,
+    api_key: str,
+    *,
+    key_name: str,
+    base_url: str | None = None,
+    timeout_seconds: float | None = None,
 ) -> ProviderClient:
-    """The client for a provider, using this key. `key_name` is how messages refer to the key."""
+    """The client for a provider, using this key. `key_name` is how messages refer to the key.
+
+    `base_url` is only for a provider that has no address of its own (a custom connection).
+    """
     settings = get_settings()
     if provider.value not in settings.enabled_llm_providers:
         raise LLMError(f"The {provider.value} provider is not enabled on this platform.")
+    timeout = timeout_seconds or settings.llm_timeout_seconds
     if provider is LLMProvider.GEMINI:
         from app.engine.gemini import GeminiClient
 
@@ -116,7 +125,17 @@ def provider_client(
             api_key=api_key,
             key_name=key_name,
             base_url=settings.gemini_base_url,
-            timeout=timeout_seconds or settings.llm_timeout_seconds,
+            timeout=timeout,
+        )
+    from app.engine.chat_completions import SERVICES, ChatCompletionsClient
+
+    if provider in SERVICES:
+        return ChatCompletionsClient(
+            SERVICES[provider],
+            api_key=api_key,
+            key_name=key_name,
+            base_url=base_url,
+            timeout=timeout,
         )
     raise LLMError(f"The {provider.value} provider is not implemented yet.")
 

@@ -15,6 +15,7 @@ from app.engine.llm import CONNECT_FIRST, LLMError, platform_key
 from app.models.agents import AgentVersion
 from app.models.enums import AI_CONNECTIONS, IntegrationStatus, LLMProvider
 from app.repositories import integrations as integration_repo
+from app.schemas.agent import NAME_PATTERN
 from app.schemas.ai_connection import AiStatus, ConnectionModels, ModelRead
 
 # Someone is waiting for the answer on a page, and listing models is quick.
@@ -100,4 +101,5 @@ async def list_models(
         models = await client.list_models()
     except LLMError as exc:
         raise ApiError(422, "ai_connection_failed", str(exc)) from exc
-    return ConnectionModels(models=[ModelRead.model_validate(model) for model in models])
+    usable = [model for model in models if NAME_PATTERN.match(model.id)]  # can be saved in an agent
+    return ConnectionModels(models=[ModelRead.model_validate(model) for model in usable])

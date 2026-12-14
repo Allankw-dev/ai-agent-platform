@@ -148,6 +148,8 @@ async def update_integration(
     if body.config is not None:
         config = _checked_config(integration.provider, body.config)
         if config != integration.config:
+            if integration.provider is IntegrationProvider.CUSTOM_AI:
+                await _refuse_to_move_a_key(session, ctx, integration_id)
             changes["config"] = "updated"  # the settings are not secret, but keep the log short
             integration.config = config
 
@@ -168,6 +170,20 @@ async def update_integration(
         )
     await session.commit()
     return _read(await _load(session, ctx, integration.id))
+
+
+async def _refuse_to_move_a_key(
+    session: AsyncSession, ctx: OrgContext, integration_id: uuid.UUID
+) -> None:
+    """Keys are write-only, so nobody may have a saved key sent to an address of their choice."""
+    row = await integration_repo.get_row(session, ctx.org_id, integration_id)
+    if row is not None and row.has_credential:
+        raise ApiError(
+            409,
+            "ai_address_locked",
+            "The address cannot change while a key is saved. Remove the key, change the address, "
+            "then save the key again.",
+        )
 
 
 async def delete_integration(

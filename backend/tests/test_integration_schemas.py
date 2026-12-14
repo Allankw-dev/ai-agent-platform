@@ -120,3 +120,48 @@ def test_an_ai_connection_has_no_settings() -> None:
     assert normalize_config(gemini, {}) == {}
     with pytest.raises(ValidationError):
         normalize_config(gemini, {"api_key": "AIza-should-not-be-here"})
+
+
+# ---------- AI services by address ----------
+
+
+@pytest.mark.parametrize(
+    ("given", "stored"),
+    [
+        ("https://ai.example.com/v1", "https://ai.example.com/v1"),
+        (" https://AI.example.com/v1/ ", "https://ai.example.com/v1"),
+        ("https://ai.example.com", "https://ai.example.com"),
+        ("https://ai.example.com:443/v1", "https://ai.example.com/v1"),
+        # People paste the whole address from a provider's example.
+        ("https://ai.example.com/v1/chat/completions", "https://ai.example.com/v1"),
+    ],
+)
+def test_the_address_of_an_ai_service_is_tidied(given: str, stored: str) -> None:
+    config = normalize_config(IntegrationProvider.CUSTOM_AI, {"base_url": given})
+    assert config == {"base_url": stored}
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "",
+        "http://ai.example.com/v1",
+        "https://10.0.0.1/v1",
+        "https://localhost/v1",
+        "https://ai.example.com:8443/v1",
+        "https://user:pass@ai.example.com/v1",
+        "https://ai.example.com/v1?key=abc",  # keys belong in the vault, not in the settings
+        "https://ai.example.com/v1#part",
+        "not an address",
+    ],
+)
+def test_an_unsafe_address_of_an_ai_service_is_refused(address: str) -> None:
+    with pytest.raises(ValueError):
+        normalize_config(IntegrationProvider.CUSTOM_AI, {"base_url": address})
+
+
+def test_an_ai_service_by_address_needs_one_and_the_named_ones_take_none() -> None:
+    with pytest.raises(ValueError):
+        normalize_config(IntegrationProvider.CUSTOM_AI, {})
+    with pytest.raises(ValueError):
+        normalize_config(IntegrationProvider.GROQ, {"base_url": "https://evil.example.com"})

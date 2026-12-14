@@ -48,7 +48,8 @@ export type InvitationAccepted = {
 // ---------- agents ----------
 
 export type AgentStatus = "draft" | "active" | "disabled" | "archived";
-export type LLMProvider = "gemini" | "anthropic";
+export type LLMProvider =
+  "gemini" | "anthropic" | "openrouter" | "groq" | "mistral" | "deepseek" | "custom";
 
 export type MemoryConfig = { conversation_memory: boolean; max_history_messages: number };
 
@@ -232,7 +233,18 @@ export type RunDetail = RunRead & {
 // ---------- integrations ----------
 
 export type IntegrationProvider =
-  "http" | "slack" | "github" | "gmail" | "google_calendar" | "webhook" | "gemini";
+  | "http"
+  | "slack"
+  | "github"
+  | "gmail"
+  | "google_calendar"
+  | "webhook"
+  | "gemini"
+  | "openrouter"
+  | "groq"
+  | "mistral"
+  | "deepseek"
+  | "custom_ai";
 export type IntegrationStatus = "active" | "disabled" | "error";
 
 /**

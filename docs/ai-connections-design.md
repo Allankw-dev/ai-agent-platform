@@ -74,7 +74,9 @@ organization enter its own prices can come later.
 - **A. Connections, with Gemini. Built.** New integration kind, connection on the agent version (migration),
   Test and model list, the agent form, the platform-key setting, the "connect first" messages, "cost
   not known". Also fixes a known bug: a broken reply from Gemini ends the run as an internal error.
-- **B. Shared client:** OpenRouter, Groq, Mistral, DeepSeek and custom addresses.
+- **B. Shared client. Built.** OpenRouter, Groq, Mistral, DeepSeek and custom addresses. Not built: the
+  server setting for local models. No provider here has had a real run with a real key yet, so the
+  connect form says each is new.
 - **C. OpenAI.**
 - **D. Anthropic.**
 
@@ -94,5 +96,6 @@ the owner does; until then the page marks it "new".
 - Anthropic, OpenAI SDK compatibility: platform.claude.com/docs/en/api/openai-sdk
 - Groq, OpenAI compatibility: console.groq.com/docs/openai
 - OpenRouter, reasoning and tool calls: openrouter.ai/docs/guides/best-practices/reasoning-tokens
-- DeepSeek: api-docs.deepseek.com. Mistral: docs.mistral.ai/api/endpoint/chat (its pages disagree on
-  the address for this format; to be settled with a real call in step B).
+- DeepSeek: api-docs.deepseek.com. Mistral: docs.mistral.ai/api/endpoint/chat (its pages disagreed on
+  the address for this format; `api.mistral.ai/v1/chat/completions` and `/v1/models` both answer a
+  made-up key with 401, so that is the one used).

@@ -78,6 +78,7 @@ async def connection_client(
         provider,
         connection.secret,
         key_name=f"the key saved for “{connection.name}”",
+        base_url=connection.config.get("base_url"),
         timeout_seconds=timeout_seconds,
     )
 

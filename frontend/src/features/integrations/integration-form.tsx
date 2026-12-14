@@ -15,6 +15,7 @@ import {
   PROVIDER_LABELS,
   SERVICE_PROVIDERS,
   isAiProvider,
+  isNewProvider,
   type CreatableProvider,
   type IntegrationFormValues,
 } from "@/features/integrations/integration-form-model";
@@ -24,6 +25,8 @@ type Props = {
   /** When adding: an AI provider, or another service. */
   kind?: "ai" | "service";
   initial?: IntegrationFormValues;
+  /** When editing: a key is saved, so an AI service's address cannot change. */
+  keySaved?: boolean;
   pending: boolean;
   error: unknown;
   onSubmit: (values: IntegrationFormValues) => void;
@@ -38,6 +41,7 @@ export function IntegrationForm({
   mode,
   kind = "service",
   initial,
+  keySaved = false,
   pending,
   error,
   onSubmit,
@@ -47,12 +51,26 @@ export function IntegrationForm({
     initial ?? (kind === "ai" ? EMPTY_AI_FORM : EMPTY_FORM),
   );
   const [keyError, setKeyError] = useState<string | null>(null);
-  const keyPage = isAiProvider(values.provider) ? KEY_PAGES[values.provider] : null;
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const ai = isAiProvider(values.provider) ? values.provider : null;
+  const keyPage = ai && KEY_PAGES[ai];
   const [nameError, setNameError] = useState<string | null>(null);
   const idPrefix = mode === "create" ? "new-integration" : "edit-integration";
 
   function set<K extends keyof IntegrationFormValues>(key: K, value: IntegrationFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function choose(provider: CreatableProvider) {
+    setValues((current) => ({
+      ...current,
+      provider,
+      // An AI connection is named after its provider until somebody types another name.
+      name:
+        kind === "ai" && current.name === PROVIDER_LABELS[current.provider]
+          ? PROVIDER_LABELS[provider]
+          : current.name,
+    }));
   }
 
   return (
@@ -66,11 +84,11 @@ export function IntegrationForm({
           return;
         }
         setNameError(null);
-        if (mode === "create" && keyPage && !values.secret.trim()) {
-          setKeyError("Paste your key.");
-          return;
-        }
-        setKeyError(null);
+        const noAddress = ai === "custom_ai" && !values.baseUrl.trim();
+        setAddressError(noAddress ? "Enter the service's address." : null);
+        const noKey = mode === "create" && ai !== null && !values.secret.trim();
+        setKeyError(noKey ? "Paste your key." : null);
+        if (noAddress || noKey) return;
         onSubmit({ ...values, name: values.name.trim() });
       }}
     >
@@ -83,7 +101,7 @@ export function IntegrationForm({
             id={`${idPrefix}-provider`}
             className="w-full"
             value={values.provider}
-            onChange={(event) => set("provider", event.target.value as CreatableProvider)}
+            onChange={(event) => choose(event.target.value as CreatableProvider)}
           >
             {(kind === "ai" ? AI_PROVIDERS : SERVICE_PROVIDERS).map((provider) => (
               <option key={provider} value={provider}>
@@ -104,7 +122,25 @@ export function IntegrationForm({
         onChange={(event) => set("name", event.target.value)}
       />
 
-      {keyPage ? null : values.provider === "http" ? (
+      {ai === "custom_ai" && (
+        <Field
+          id={`${idPrefix}-address`}
+          type="url"
+          label="Address"
+          hint={
+            keySaved
+              ? "Remove the saved key to change the address. Otherwise the key would go to the new one."
+              : "Where the service is reached, like https://api.example.com/v1. It must offer the OpenAI-style Chat Completions format on the public internet."
+          }
+          error={addressError}
+          disabled={keySaved}
+          spellCheck={false}
+          value={values.baseUrl}
+          onChange={(event) => set("baseUrl", event.target.value)}
+        />
+      )}
+
+      {ai ? null : values.provider === "http" ? (
         <>
           <TextareaField
             id={`${idPrefix}-hosts`}
@@ -143,7 +179,7 @@ export function IntegrationForm({
         />
       )}
 
-      {mode === "create" && keyPage && (
+      {mode === "create" && ai && (
         <>
           <Field
             id={`${idPrefix}-secret`}
@@ -156,21 +192,32 @@ export function IntegrationForm({
             onChange={(event) => set("secret", event.target.value)}
           />
           <p className="text-sm text-muted-foreground">
-            Get a key from{" "}
-            <a
-              href={keyPage.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent underline"
-            >
-              {keyPage.label}
-            </a>
-            . You pay the provider directly. Free plans may let the provider use what is sent to it,
+            {keyPage && (
+              <>
+                Get a key from{" "}
+                <a
+                  href={keyPage.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent underline"
+                >
+                  {keyPage.label}
+                </a>
+                .{" "}
+              </>
+            )}
+            You pay the provider directly. Free plans may let the provider use what is sent to it,
             so check its terms before agents handle real customer data.
           </p>
+          {isNewProvider(ai) && (
+            <p className="text-sm text-muted-foreground">
+              {PROVIDER_LABELS[ai]} is new in Ackgate. After connecting, press Test and try one run
+              before you rely on it.
+            </p>
+          )}
         </>
       )}
-      {mode === "create" && !keyPage && (
+      {mode === "create" && !ai && (
         <Field
           id={`${idPrefix}-secret`}
           type="password"
@@ -192,7 +239,7 @@ export function IntegrationForm({
           {pending
             ? "Saving…"
             : mode === "create"
-              ? keyPage
+              ? ai
                 ? "Connect"
                 : "Add integration"
               : "Save settings"}
