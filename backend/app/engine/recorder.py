@@ -239,6 +239,7 @@ class RunRecorder:
         error: str | None = None,
         input_tokens: int = 0,
         output_tokens: int = 0,
+        attempts: int = 1,
     ) -> None:
         async with self._session() as session:
             await self._guard(session)
@@ -251,6 +252,7 @@ class RunRecorder:
                     error=scrub(error) if error is not None else None,
                     input_tokens=input_tokens,
                     output_tokens=output_tokens,
+                    attempts=attempts,
                     finished_at=func.now(),
                 )
             )

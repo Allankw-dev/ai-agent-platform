@@ -57,6 +57,8 @@ class RunStepRead(BaseModel):
     error: str | None
     input_tokens: int
     output_tokens: int
+    # How often the tool was tried within this step.
+    attempts: int
     started_at: datetime
     finished_at: datetime | None
 

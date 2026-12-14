@@ -51,7 +51,11 @@ export function StepTimeline({ steps }: { steps: RunStepRead[] }) {
               )}
               <StepStatusBadge status={step.status} />
               <span className="ml-auto text-xs text-muted-foreground">
-                {[duration, tokens > 0 ? `${tokens.toLocaleString("en")} tokens` : ""]
+                {[
+                  step.attempts > 1 ? `${step.attempts} tries` : "",
+                  duration,
+                  tokens > 0 ? `${tokens.toLocaleString("en")} tokens` : "",
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </span>

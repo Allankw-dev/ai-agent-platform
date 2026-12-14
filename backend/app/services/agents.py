@@ -129,6 +129,15 @@ async def _validate_config(
         definition = catalog[assignment.tool_key]
         if definition.provider is not None:
             await _check_tool_integration(session, org_id, definition, assignment)
+        if assignment.max_attempts > 1 and (
+            assignment.requires_approval or definition.is_sensitive
+        ):
+            raise ApiError(
+                422,
+                "tool_cannot_retry",
+                f"{definition.name} needs a person's approval, so it runs at most once and cannot "
+                "be tried again automatically.",
+            )
 
     # A sensitive tool can never be switched to "run without approval".
     return {
@@ -169,6 +178,7 @@ async def _insert_version(
                 agent_version_id=version.id,
                 tool_id=catalog[tool.tool_key].id,
                 requires_approval=approvals[tool.tool_key],
+                max_attempts=tool.max_attempts,
                 config=tool.config,
             )
         )
@@ -202,6 +212,7 @@ async def _version_read(session: AsyncSession, version: AgentVersion) -> Version
                 provider=tool.provider,
                 is_sensitive=tool.is_sensitive,
                 requires_approval=assignment.requires_approval,
+                max_attempts=assignment.max_attempts,
                 config=assignment.config,
             )
             for assignment, tool in assigned
@@ -451,6 +462,7 @@ async def duplicate(
                 {
                     "tool_key": tool.key,
                     "requires_approval": assignment.requires_approval,
+                    "max_attempts": assignment.max_attempts,
                     "config": assignment.config,
                 }
                 for assignment, tool in assigned

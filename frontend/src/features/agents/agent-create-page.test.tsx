@@ -61,7 +61,14 @@ describe("AgentCreatePage", () => {
             max_total_tokens: 50_000,
             cost_budget_usd: null,
           },
-          tools: [{ tool_key: "utility.calculate", requires_approval: false, config: {} }],
+          tools: [
+            {
+              tool_key: "utility.calculate",
+              requires_approval: false,
+              max_attempts: 1,
+              config: {},
+            },
+          ],
         },
       },
     });

@@ -53,6 +53,9 @@ class ToolAssignmentIn(BaseModel):
 
     tool_key: str = Field(max_length=100)
     requires_approval: bool = False
+    # How often one call may be attempted if it fails for a temporary reason. More than 1 is only
+    # allowed for tools that need no approval (the service checks, and so does the database).
+    max_attempts: int = Field(default=1, ge=1, le=3)
     config: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("tool_key")
@@ -178,6 +181,7 @@ class ToolAssignmentRead(BaseModel):
     provider: IntegrationProvider | None = None
     is_sensitive: bool
     requires_approval: bool
+    max_attempts: int
     config: dict[str, Any]
 
 

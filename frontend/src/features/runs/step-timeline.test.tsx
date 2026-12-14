@@ -101,6 +101,13 @@ describe("StepTimeline", () => {
     expect(within(item(1)).getByText("slack.send_message")).toBeInTheDocument();
   });
 
+  it("says how often a tool was tried, but only when it was more than once", () => {
+    const tool = { step_type: "tool_call", tool_key: "http.get" } as const;
+    render(<StepTimeline steps={[step(0, { ...tool, attempts: 3 }), step(1, tool)]} />);
+    expect(within(item(1)).getByText("3 tries · 1.0 s")).toBeInTheDocument();
+    expect(within(item(2)).getByText("1.0 s")).toBeInTheDocument();
+  });
+
   it("copes with a step that is still running", () => {
     render(
       <StepTimeline

@@ -56,7 +56,7 @@ weakening approvals to make a demo look faster.
 Public beta comes **before** billing: people have to find it useful before a price means anything.
 
 1. **Finish 6D.** Approval notifications (ids and names only), the separate-approver setting, and
-   retries for read-only tools.
+   retries for read-only tools. **Built.**
 2. **Own AI key and trial.** An organization can store its own Gemini key in the existing vault.
    New confirmed accounts get a small one-time trial on the platform's key, with a platform-wide
    daily spending ceiling. Today every run spends the platform's single key.

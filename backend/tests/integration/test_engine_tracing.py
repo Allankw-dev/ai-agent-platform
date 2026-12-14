@@ -80,7 +80,7 @@ async def test_a_run_produces_a_tree_of_spans_with_ids_and_counts(
 
     (tool,) = by_name["tool.call"]
     assert attrs(tool)["tool.key"] == "utility.calculate"
-    assert attrs(tool)["tool.call_key"] == "1.0"
+    assert attrs(tool)["tool.call_key"] == "1.0" and attrs(tool)["tool.attempt"] == 1
 
     # One trace, with the run at the top.
     assert len({s.context.trace_id for s in spans}) == 1

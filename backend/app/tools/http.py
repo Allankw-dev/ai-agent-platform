@@ -21,6 +21,8 @@ import json
 import re
 import ssl
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urljoin
 
@@ -31,7 +33,7 @@ from app.core.vault import redact_secret
 from app.models.enums import IntegrationProvider
 from app.schemas.integration import HttpConfig
 from app.tools import register
-from app.tools.base import ToolContext, ToolError
+from app.tools.base import ToolContext, ToolError, TransientToolError
 from app.tools.netsafety import (
     AddressNotAllowedError,
     HostResolutionError,
@@ -44,6 +46,8 @@ TIMEOUT_SECONDS = 20
 MAX_REQUEST_BYTES = 100_000
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_REDIRECTS = 3
+# A server that asks for a longer wait than this is not tried again within the same call.
+MAX_RETRY_AFTER_SECONDS = 10.0
 MAX_AGENT_HEADERS = 10
 MAX_HEADER_VALUE_CHARS = 500
 USER_AGENT = "Ackgate/1.0"
@@ -265,7 +269,9 @@ class HttpFetcher:
                     method, url, allowed_hosts, headers, credential, body, content_type
                 )
         except TimeoutError:
-            raise ToolError(f"The request took longer than {TIMEOUT_SECONDS} seconds.") from None
+            raise TransientToolError(
+                f"The request took longer than {TIMEOUT_SECONDS} seconds."
+            ) from None
         except AddressNotAllowedError:
             raise ToolError(
                 "That host does not resolve to a public internet address, so it was not called."
@@ -273,11 +279,15 @@ class HttpFetcher:
         except HostResolutionError:
             raise ToolError("The host name could not be found.") from None
         except httpcore.TimeoutException:
-            raise ToolError("The server did not answer in time.") from None
+            raise TransientToolError("The server did not answer in time.") from None
         except httpcore.NetworkError as exc:
             if _is_tls_failure(exc):
                 raise ToolError("The server's TLS certificate could not be verified.") from None
-            raise ToolError("Could not connect to the server.") from None
+            raise TransientToolError("Could not connect to the server.") from None
+        except httpcore.RemoteProtocolError:
+            raise TransientToolError(
+                "The server closed the connection or sent an invalid response."
+            ) from None
         except httpcore.ProtocolError:
             raise ToolError("The server sent an invalid response.") from None
         except httpcore.UnsupportedProtocol:
@@ -421,6 +431,37 @@ def new_fetcher() -> HttpFetcher:
     return HttpFetcher()
 
 
+# ---------- trying again ----------
+
+
+def _asked_wait(retry_after: object) -> float | None:
+    """The seconds a Retry-After header asks for (a number or a date), or None if unusable."""
+    if not isinstance(retry_after, str):
+        return None
+    text = retry_after.strip()
+    if text.isascii() and text.isdigit():
+        return float(text)
+    try:
+        until = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=UTC)
+    seconds = (until - datetime.now(UTC)).total_seconds()
+    return seconds if seconds > 0 else None
+
+
+def _raise_if_worth_retrying(result: dict[str, Any]) -> None:
+    """Ask the engine for another attempt when the server is busy or broken (429 or 5xx)."""
+    status = result["status"]
+    if status != 429 and status < 500:
+        return
+    wait = _asked_wait(result.get("retry_after"))
+    if wait is not None and wait > MAX_RETRY_AFTER_SECONDS:
+        return
+    raise TransientToolError(f"The server answered {status}.", retry_after=wait)
+
+
 # ---------- the tool handlers ----------
 
 
@@ -479,6 +520,8 @@ async def _call(arguments: dict[str, Any], context: ToolContext, *, method: str)
     )
     # If the remote server echoed the credential back, it must not reach the model or the logs.
     cleaned: dict[str, Any] = redact_secret(result, integration.secret or "")
+    if method == "GET" and context.may_retry:
+        _raise_if_worth_retrying(cleaned)
     return cleaned
 
 

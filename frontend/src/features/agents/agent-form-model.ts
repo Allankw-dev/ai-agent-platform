@@ -37,6 +37,8 @@ const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
 export type ToolSelection = {
   toolKey: string;
   requiresApproval: boolean;
+  /** How often one call may be attempted. Ignored while the tool needs approval. */
+  maxAttempts: number;
   /**
    * The tool's settings. For a tool that needs an integration this is `{ integration_id }`, chosen
    * in the form; for other tools it is carried through untouched.
@@ -148,6 +150,7 @@ export function valuesFromAgent(agent: AgentRead): AgentFormValues {
     tools: version.tools.map((tool) => ({
       toolKey: tool.tool_key,
       requiresApproval: tool.requires_approval,
+      maxAttempts: tool.max_attempts,
       config: tool.config,
       provider: tool.provider,
     })),
@@ -250,6 +253,8 @@ export function toAgentConfig(values: AgentFormValues): AgentConfigInput {
   const tools: ToolAssignmentInput[] = values.tools.map((tool) => ({
     tool_key: tool.toolKey,
     requires_approval: tool.requiresApproval,
+    // An action a person approves runs at most once; the API refuses anything else.
+    max_attempts: tool.requiresApproval ? 1 : tool.maxAttempts,
     config: tool.config,
   }));
   return {
