@@ -1,65 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, ViewTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { pagesFor, type Group, type Page } from "@/features/orgs/org-pages";
 import type { OrgRole } from "@/lib/api/types";
-import {
-  canManageApiKeys,
-  canViewActivity,
-  canViewApprovals,
-  canViewIntegrations,
-  canViewUsage,
-} from "@/lib/permissions";
 import { cn } from "@/lib/utils";
-
-type Page = { href: string; label: string; exact?: boolean; count?: number };
-type Group = { label: string; pages: Page[] };
-
-/** The pages this role may open: the everyday ones, and the rest in two menus. */
-function pagesFor(
-  orgId: string,
-  role: OrgRole,
-  waiting: number,
-): { main: Page[]; groups: Group[] } {
-  const to = (path: string, label: string, allowed = true): Page[] =>
-    allowed ? [{ href: `/orgs/${orgId}/${path}`, label }] : [];
-  return {
-    main: [
-      { href: `/orgs/${orgId}`, label: "Overview", exact: true },
-      ...to("agents", "Agents"),
-      ...to("runs", "Runs"),
-      ...to("approvals", "Approvals", canViewApprovals(role)).map((p) => ({
-        ...p,
-        count: waiting,
-      })),
-      ...to("activity", "Activity", canViewActivity(role)),
-    ],
-    groups: [
-      {
-        label: "Automate",
-        pages: [
-          ...to("deployments", "Deployments"),
-          ...to("schedules", "Schedules"),
-          ...to("webhooks", "Webhooks"),
-        ],
-      },
-      {
-        label: "Settings",
-        pages: [
-          // The address keeps its old name, so saved links go on working.
-          ...to("integrations", "Connections", canViewIntegrations(role)),
-          ...to("members", "Members"),
-          ...to("usage", "Usage and limits", canViewUsage(role)),
-          ...to("api-keys", "API keys", canManageApiKeys(role)),
-        ],
-      },
-    ],
-  };
-}
 
 type Props = { orgId: string; role: OrgRole; waiting: number };
 
@@ -85,6 +34,7 @@ export function OrgNav({ orgId, role, waiting }: Props) {
           >
             {page.label}
             <Waiting count={page.count} />
+            {isCurrent(page) && <Underline />}
           </Link>
         ))}
         {groups.map((group) => (
@@ -98,12 +48,19 @@ export function OrgNav({ orgId, role, waiting }: Props) {
 
 const barItem = (active: boolean) =>
   cn(
-    "-mb-px border-b-2 px-3 py-2 text-sm transition-colors",
+    "relative px-3 py-2.5 text-[0.95rem] transition-colors",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    active
-      ? "border-accent text-foreground"
-      : "border-transparent text-muted-foreground hover:text-foreground",
+    active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
   );
+
+/** One line for the whole bar: it slides from the last page's tab to this one. */
+function Underline() {
+  return (
+    <ViewTransition name="org-tab" share="glide" default="none">
+      <span className="absolute inset-x-2 -bottom-px h-[3px] rounded-full bg-foreground" />
+    </ViewTransition>
+  );
+}
 
 function Waiting({ count }: { count?: number }) {
   if (!count) return null;
@@ -111,7 +68,7 @@ function Waiting({ count }: { count?: number }) {
     <>
       <span
         aria-hidden="true"
-        className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-xs font-medium text-background"
+        className="ml-1.5 rounded-full bg-waiting px-1.5 py-0.5 text-xs font-semibold text-waiting-foreground"
       >
         {count}
       </span>{" "}
@@ -170,9 +127,10 @@ function GroupMenu({ group, isCurrent }: { group: Group; isCurrent: (page: Page)
           aria-hidden="true"
           className={cn("size-4 transition-transform", open && "rotate-180")}
         />
+        {current && <Underline />}
       </button>
       {open && (
-        <ul className="absolute left-0 top-full z-10 mt-1 min-w-44 rounded-lg border border-border bg-card p-1">
+        <ul className="pop absolute left-0 top-full z-10 mt-2 min-w-52 rounded-2xl border border-border bg-card p-1.5 shadow-xl">
           {group.pages.map((page) => (
             <li key={page.href}>
               <MenuLink page={page} active={isCurrent(page)} onChoose={close} />
@@ -199,7 +157,7 @@ function MenuLink({
       aria-current={active ? "page" : undefined}
       onClick={onChoose}
       className={cn(
-        "flex min-h-11 items-center rounded-md px-3 text-sm md:min-h-9",
+        "flex min-h-11 items-center rounded-xl px-3 text-[0.95rem] md:min-h-10",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
           ? "bg-muted text-foreground"
@@ -252,7 +210,7 @@ function PhoneMenu({
       {open && (
         <nav
           aria-label="Menu"
-          className="space-y-3 rounded-lg border border-border bg-card p-2 pb-3"
+          className="pop space-y-3 rounded-2xl border border-border bg-card p-2 pb-3"
         >
           {list(main)}
           {groups.map((group) => (

@@ -10,10 +10,10 @@ const RUN_LABELS: Record<RunStatus, string> = {
   cancelled: "Cancelled",
 };
 
-const RUN_VARIANTS: Record<RunStatus, "muted" | "accent" | "success" | "danger"> = {
+const RUN_VARIANTS: Record<RunStatus, "muted" | "accent" | "waiting" | "success" | "danger"> = {
   queued: "muted",
   running: "accent",
-  awaiting_approval: "accent",
+  awaiting_approval: "waiting",
   succeeded: "success",
   failed: "danger",
   cancelled: "muted",
@@ -31,9 +31,9 @@ const STEP_LABELS: Record<StepStatus, string> = {
   skipped: "Skipped",
 };
 
-const STEP_VARIANTS: Record<StepStatus, "muted" | "accent" | "success" | "danger"> = {
+const STEP_VARIANTS: Record<StepStatus, "muted" | "accent" | "waiting" | "success" | "danger"> = {
   running: "accent",
-  awaiting_approval: "accent",
+  awaiting_approval: "waiting",
   succeeded: "success",
   failed: "danger",
   skipped: "muted",

@@ -11,6 +11,7 @@ import { ErrorNotice } from "@/components/error-notice";
 import { ConnectAiBanner } from "@/features/orgs/connect-ai-banner";
 import { OrgProvider } from "@/features/orgs/org-context";
 import { OrgNav } from "@/features/orgs/org-nav";
+import { QuickMenu } from "@/features/orgs/quick-menu";
 import { RunsStoppedBanner } from "@/features/orgs/runs-stopped-banner";
 import { ApiError } from "@/lib/api-client";
 import { useOrganization, usePendingApprovalCount } from "@/lib/api/queries";
@@ -53,6 +54,9 @@ export function OrgShell({ children }: { children: React.ReactNode }) {
             <Badge variant={org.role === "owner" ? "default" : "muted"}>
               {ROLE_LABELS[org.role]}
             </Badge>
+            <div className="ml-auto">
+              <QuickMenu orgId={org.id} role={org.role} />
+            </div>
           </div>
           <OrgNav orgId={org.id} role={org.role} waiting={pending.data ?? 0} />
         </div>

@@ -1,24 +1,73 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/mona-sans/wdth.css";
 
-/* Design tokens: deep navy surfaces, violet primary, cyan highlights. Dark theme only. */
+/* Design tokens. Amber means "waiting for a person" and green means "go"; nothing else uses amber.
+   Dark is the default; the button in the header switches to light (lib/theme.ts). */
 :root {
-  --background: #0a0f1f;
-  --foreground: #e7eaf4;
-  --card: #0f1630;
-  --card-foreground: #e7eaf4;
-  --muted: #151d3a;
-  --muted-foreground: #98a3c2;
-  --border: #212b4d;
-  --primary: #7c5cff;
-  --primary-foreground: #ffffff;
-  --accent: #22d3ee;
-  --ring: #22d3ee;
-  --success: #34d399;
-  --warning: #fbbf24;
-  --danger: #f87171;
-  --radius: 0.75rem;
+  --background: #07232d;
+  --foreground: #ecf7f4;
+  --card: #0e3340;
+  --card-foreground: #ecf7f4;
+  --muted: #154454;
+  --muted-foreground: #a3c4c7;
+  --border: #23505e;
+  --primary: #35e6a0;
+  --primary-foreground: #04261a;
+  --accent: #86dfec;
+  --ring: #86dfec;
+  --success: #35e6a0;
+  --warning: #ffc24a;
+  --danger: #ff8f7d;
+  --waiting: #ffb61e;
+  --waiting-foreground: #07232d;
+  --radius: 1rem;
+  --spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141,
+    0.281 6.7%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.077,
+    1.121,
+    1.149 24.3%,
+    1.159,
+    1.163,
+    1.161,
+    1.154 29.9%,
+    1.129 32.8%,
+    1.051 39.6%,
+    1.017 43.1%,
+    0.991,
+    0.977 51%,
+    0.974 53.8%,
+    0.975 57.1%,
+    0.997 69.8%,
+    1.003 76.9%,
+    1.004 83.8%,
+    1
+  );
   color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --background: #eaf3f4;
+  --foreground: #07232d;
+  --card: #ffffff;
+  --card-foreground: #07232d;
+  --muted: #d9e8ea;
+  --muted-foreground: #40616a;
+  --border: #b9d1d5;
+  --primary: #007a4e;
+  --primary-foreground: #ffffff;
+  --accent: #0a6075;
+  --ring: #0a6075;
+  --success: #00704a;
+  --warning: #805000;
+  --danger: #b42e1b;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -36,8 +85,11 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-waiting: var(--waiting);
+  --color-waiting-foreground: var(--waiting-foreground);
   --radius-lg: var(--radius);
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:
+    "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 body {
@@ -49,13 +101,174 @@ body {
 /* Names and addresses are typed by people and can be one long word: break them rather than make the
    page scroll sideways. "anywhere" (not "break-word") also lets flex and grid columns shrink. */
 @layer base {
+  :where(h1, h2) {
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
+  }
   :where(h1, h2, h3, p, dd, li, label, main a) {
     overflow-wrap: anywhere;
   }
 }
 
+/* ---------- The gate: the sign of the product, and where a request stands ---------- */
+.brand-arm {
+  fill: var(--waiting);
+  transform-origin: 7px 14px;
+  transition: transform 0.9s var(--spring);
+}
+a:hover .brand-arm,
+a:focus-visible .brand-arm {
+  transform: rotate(-42deg);
+}
+
+.gate {
+  position: relative;
+  height: 4.25rem;
+}
+.gate-post,
+.gate-arm {
+  position: absolute;
+  left: 1.5rem;
+}
+.gate-post {
+  top: 0.75rem;
+  width: 1.5rem;
+  height: 100%;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background: var(--foreground);
+  clip-path: inset(0 0 0.75rem 0);
+}
+.gate-arm {
+  --stripe: var(--waiting);
+  top: 1.25rem;
+  right: 1.5rem;
+  margin-left: 1rem;
+  height: 0.875rem;
+  background: repeating-linear-gradient(-35deg, var(--stripe) 0 14px, #07232d 14px 28px);
+  clip-path: inset(0 0 0 0 round 99px);
+  transition: clip-path 1s var(--spring);
+}
+.gate[data-state="open"] .gate-arm {
+  --stripe: var(--success);
+  clip-path: inset(0 calc(100% - 3.5rem) 0 0 round 99px);
+}
+.gate[data-state="shut"] .gate-arm {
+  --stripe: var(--danger);
+}
+
+/* ---------- Slide to approve ---------- */
+.slide {
+  position: relative;
+  height: 68px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--muted);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.slide-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(68px + var(--at) * (100% - 68px));
+  border-radius: 99px;
+  background: var(--primary);
+  opacity: calc(0.25 + var(--at) * 0.75);
+  transition: width 0.5s var(--spring);
+}
+.slide-words {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-left: 48px;
+  font-weight: 600;
+}
+.slide-handle {
+  position: absolute;
+  top: 6px;
+  left: calc(6px + var(--at) * (100% - 68px));
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 99px;
+  background: var(--waiting);
+  color: var(--waiting-foreground);
+  cursor: grab;
+  touch-action: none;
+  transition: left 0.5s var(--spring);
+}
+.slide-dragging .slide-fill,
+.slide-dragging .slide-handle {
+  transition: none;
+}
+.slide-dragging .slide-words {
+  opacity: calc(1 - var(--at) * 2);
+}
+
+/* ---------- Go to… and menus ---------- */
+.finder-back {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  padding: 12vh 1rem 1rem;
+  background: rgb(3 18 24 / 0.6);
+  animation: fade 0.15s;
+}
+.finder {
+  max-width: 36rem;
+  margin: auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: var(--card);
+  box-shadow: 0 40px 90px -30px #000a;
+}
+.finder,
+.pop {
+  transform-origin: top;
+  animation: pop 0.35s var(--spring);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-6px);
+  }
+}
+
+/* ---------- One thing moving from where it was to where it is now ---------- */
+::view-transition-group(.glide) {
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.iris::view-transition-old(root) {
+  animation: none;
+}
+.iris::view-transition-new(root) {
+  animation: iris 0.7s cubic-bezier(0.7, 0, 0.2, 1);
+  mix-blend-mode: normal;
+}
+@keyframes iris {
+  from {
+    clip-path: circle(0 at var(--iris-x) var(--iris-y));
+  }
+  to {
+    clip-path: circle(150% at var(--iris-x) var(--iris-y));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

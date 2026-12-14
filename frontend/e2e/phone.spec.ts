@@ -260,16 +260,55 @@ test("the phone menu reaches every page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Connections" })).toBeVisible();
 });
 
-test("Approve and Reject are within reach without scrolling", async ({ page }) => {
+test("a phone approves by sliding, and a short slide does nothing", async ({ page }) => {
   await signIn(page);
+  const sent: string[] = [];
+  await page.route(/\/approvals\/appr-1\/(approve|reject)$/, (route) => {
+    if (route.request().method() === "POST") sent.push(route.request().url());
+    return route.fulfill({ headers: CORS, json: { ...PENDING, status: "approved" } });
+  });
   await page.goto("/orgs/org-1/approvals/appr-1");
   await expect(page.getByRole("button", { name: "Reject" })).toBeInViewport();
-  await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByRole("button", { name: "Yes, approve and run it" })).toBeInViewport();
+  const handle = page.getByTestId("slide-handle");
+  await expect(handle).toBeInViewport();
+  // What is being approved is in sight with the slide, wherever the page is scrolled to.
+  const action = page.getByTestId("slide-action");
+  await expect(action).toBeInViewport();
+  await expect(action).toContainText("Deploy finished");
+
   // Nothing ends up hidden behind the buttons at the end of the page.
-  await page.getByLabel("Note (optional)").scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  const note = await page.getByLabel("Note (optional)").boundingBox();
-  const bar = await page.getByRole("button", { name: "Yes, approve and run it" }).boundingBox();
-  expect(note!.y + note!.height).toBeLessThan(bar!.y);
+  const note = (await page.getByLabel("Note (optional)").boundingBox())!;
+  const spot = (await handle.boundingBox())!;
+  expect(note.y + note.height).toBeLessThan((await action.boundingBox())!.y);
+
+  const slide = async (distance: number) => {
+    await page.mouse.move(spot.x + 28, spot.y + 28);
+    await page.mouse.down();
+    await page.mouse.move(spot.x + 28 + distance, spot.y + 28, { steps: 8 });
+    await page.mouse.up();
+  };
+  await slide(120);
+  await page.waitForTimeout(700);
+  expect(sent).toHaveLength(0);
+  await slide(320);
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatch(/\/approve$/);
+});
+
+test("the Approve button is still there for a screen reader or a keyboard", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/orgs/org-1/approvals/appr-1");
+  await page.getByRole("button", { name: "Approve" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Yes, approve and run it" })).toBeInViewport();
+});
+
+test("the home page gate lets a request through only when approved", async ({ page }) => {
+  await page.goto("/");
+  const arrived = page.getByTestId("arrived");
+  await expect(arrived).toContainText("Nothing arrives yet");
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(arrived).toContainText("14 orders");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

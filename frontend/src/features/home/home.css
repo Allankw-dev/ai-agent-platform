@@ -1,0 +1,214 @@
+/* The home page only. The rest of the app stays calm (docs/look.md). */
+.display {
+  font-size: clamp(2.6rem, min(7.4vw, 10.5vh), 7.25rem);
+  font-weight: 780;
+  font-stretch: 125%;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+}
+.headline {
+  font-size: clamp(2rem, 4.4vw, 3.9rem);
+  font-weight: 760;
+  font-stretch: 122%;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.scene {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 340px) 1fr minmax(0, 320px);
+  align-items: center;
+  min-height: 420px;
+}
+/* Wider than its box on purpose: the stream runs from one edge of the screen to the other. */
+.scene-stream {
+  position: absolute;
+  inset: -90px calc(50% - 50vw) 0;
+  width: 100vw;
+  height: calc(100% + 90px);
+  pointer-events: none;
+}
+.scene-card {
+  position: relative;
+  min-height: 9.5rem;
+  border-radius: 1.4rem;
+  padding: 1.25rem 1.4rem;
+}
+.scene-from {
+  background: var(--card);
+  box-shadow: 0 24px 60px -24px #0008;
+  transition:
+    translate 0.5s cubic-bezier(0.2, 0.9, 0.2, 1),
+    opacity 0.35s;
+}
+[data-phase="leaving"] .scene-from {
+  translate: -60px;
+  opacity: 0;
+}
+.scene-to {
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  box-shadow: inset 0 0 0 2px var(--border);
+  transition: box-shadow 0.4s;
+}
+.scene-to[data-arrived="true"] {
+  background: var(--card);
+  box-shadow:
+    inset 0 0 0 2px var(--primary),
+    0 0 70px -14px var(--primary);
+}
+.scene-landed {
+  animation: land 0.8s var(--spring);
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: -50px;
+  }
+}
+.scene-middle {
+  position: relative;
+  height: 100%;
+  min-height: 420px;
+}
+.scene-gate {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+}
+.scene-post {
+  position: absolute;
+  top: 86px;
+  left: -19px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--foreground);
+}
+.scene-arm {
+  --stripe: var(--waiting);
+  position: absolute;
+  top: -124px;
+  left: -9px;
+  width: 18px;
+  height: 230px;
+  border-radius: 9px;
+  background: repeating-linear-gradient(-35deg, var(--stripe) 0 16px, #07232d 16px 32px);
+  box-shadow: 0 0 22px -4px var(--stripe);
+  transform-origin: 9px 221px;
+  transition: rotate 1s var(--spring);
+}
+[data-phase="open"] .scene-arm,
+[data-phase="landed"] .scene-arm {
+  --stripe: var(--primary);
+  rotate: 82deg;
+}
+[data-phase="shut"] .scene-arm {
+  --stripe: var(--danger);
+  animation: shake 0.5s;
+}
+@keyframes shake {
+  20% {
+    translate: 9px;
+  }
+  40% {
+    translate: -9px;
+  }
+  60% {
+    translate: 6px;
+  }
+  80% {
+    translate: -4px;
+  }
+}
+.scene-ask {
+  position: absolute;
+  top: calc(40% + 134px);
+  left: 50%;
+  translate: -50%;
+  text-align: center;
+  white-space: nowrap;
+}
+.scene-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  transition:
+    opacity 0.25s,
+    scale 0.5s var(--spring);
+}
+.scene:not([data-phase="waiting"]) .scene-buttons {
+  scale: 0.94;
+  opacity: 0.3;
+}
+
+.stripes {
+  background: repeating-linear-gradient(-35deg, var(--waiting) 0 14px, #07232d 14px 28px);
+}
+
+.demo {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  min-height: 34rem;
+  overflow: clip;
+  border-radius: 1.8rem;
+  background: var(--card);
+  box-shadow: 0 60px 120px -50px #000a;
+}
+.demo-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.9rem;
+  border-radius: 0.9rem;
+  background: var(--card);
+  padding: 0.8rem 1rem;
+}
+/* The window rises as it is scrolled to, where the browser can do that by itself. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .demo {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    transform: perspective(1500px) rotateX(24deg) scale(0.88) translateY(50px);
+  }
+}
+
+@media (max-width: 860px) {
+  .scene {
+    margin-top: 2.5rem;
+    grid-template-columns: 1fr;
+  }
+  .scene-middle {
+    min-height: 380px;
+  }
+  .scene-gate {
+    top: 32%;
+  }
+  .scene-arm {
+    top: -78px;
+    height: 170px;
+    transform-origin: 9px 161px;
+  }
+  .scene-post {
+    top: 78px;
+  }
+  .scene-ask {
+    top: calc(32% + 126px);
+  }
+  .scene-card {
+    min-height: 0;
+  }
+  .demo {
+    grid-template-columns: 1fr;
+  }
+}

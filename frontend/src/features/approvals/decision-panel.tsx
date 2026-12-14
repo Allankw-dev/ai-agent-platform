@@ -7,6 +7,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TextareaField } from "@/components/ui/textarea";
+import { summarizeAction } from "@/features/approvals/approval-format";
+import { SlideToApprove } from "@/features/approvals/slide-to-approve";
 import { ApiError } from "@/lib/api-client";
 import { useDecideApproval } from "@/lib/api/queries";
 import type { Approval } from "@/lib/api/types";
@@ -101,9 +103,32 @@ export function DecisionPanel({ orgId, approval: data, mayDecide, pinned = false
             ) : (
               <div className={cn("flex flex-wrap gap-2", pinned && PINNED)}>
                 {!data.needs_other_approver && (
-                  <Button disabled={decide.isPending} onClick={() => setConfirming(true)}>
-                    Approve
-                  </Button>
+                  <>
+                    {pinned && (
+                      <div className="w-full space-y-3 sm:hidden">
+                        {/* The slide is the whole confirmation, so what it does is always in sight. */}
+                        <p
+                          aria-hidden="true"
+                          data-testid="slide-action"
+                          className="line-clamp-2 break-words text-sm"
+                        >
+                          {summarizeAction(data.tool_key, data.proposed_input)}
+                        </p>
+                        <SlideToApprove
+                          disabled={decide.isPending}
+                          onApprove={() => submit("approve")}
+                        />
+                      </div>
+                    )}
+                    <Button
+                      disabled={decide.isPending}
+                      onClick={() => setConfirming(true)}
+                      // On a phone the slide is what is seen; this stays for screen readers and keyboards.
+                      className={cn(pinned && "max-sm:sr-only max-sm:focus-visible:not-sr-only")}
+                    >
+                      Approve
+                    </Button>
+                  </>
                 )}
                 <Button
                   variant="outline"
