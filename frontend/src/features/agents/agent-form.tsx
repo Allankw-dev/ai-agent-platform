@@ -18,6 +18,8 @@ import {
   autoChooseIntegrations,
   integrationIdOf,
   isUsableConnection,
+  modelFor,
+  providerOf,
   resolveConnection,
   validateAgentForm,
   type AgentFormValues,
@@ -374,9 +376,14 @@ export function AgentForm({
     integrationItems,
     aiStatus.data?.platform_key,
   );
+  const provider = providerOf(values, connectionId, integrationItems);
+  const model = modelFor(values, provider);
   const models = useConnectionModels(orgId, connectionId);
   const listedModels = models.data?.models ?? [];
-  const suggestions = listedModels.length ? listedModels.map((m) => m.id) : MODEL_SUGGESTIONS;
+  const suggestions =
+    listedModels.length || provider !== "gemini"
+      ? listedModels.map((m) => m.id)
+      : MODEL_SUGGESTIONS;
   const [errors, setErrors] = useState<ReturnType<typeof validateAgentForm>>({});
 
   const set = <K extends keyof AgentFormValues>(key: K, value: AgentFormValues[K]) =>
@@ -388,7 +395,7 @@ export function AgentForm({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    const submitted = { ...values, connectionId, tools: resolvedTools };
+    const submitted = { ...values, provider, model, connectionId, tools: resolvedTools };
     const found = validateAgentForm(submitted, mode);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -454,8 +461,10 @@ export function AgentForm({
               id="agent-model"
               label="Model"
               list="agent-model-suggestions"
-              value={values.model}
-              onChange={text("model")}
+              value={model}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, provider, model: event.target.value }))
+              }
               error={errors.model}
               hint={
                 models.error

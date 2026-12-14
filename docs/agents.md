@@ -20,7 +20,7 @@ defines its behaviour is saved as an immutable **version**.
 
 | Field | Rules |
 | --- | --- |
-| `provider`, `model` | Provider must be enabled (`ENABLED_LLM_PROVIDERS`, default `gemini`). Model names are free text limited to letters, digits and `. _ : / -`: model names change often, so they are not hardcoded. |
+| `provider`, `model` | Provider must be enabled (`ENABLED_LLM_PROVIDERS`, default all that are built: `gemini`, `openrouter`, `groq`, `mistral`, `deepseek`, `custom`). Model names are free text limited to letters, digits and `. _ : / -`: model names change often, so they are not hardcoded. |
 | `system_instructions` | Required, up to 20,000 characters. |
 | `objectives` | Optional, up to 4,000 characters. |
 | `model_params` | Only `max_output_tokens`. There is deliberately no temperature: newer models reject non-default values. |
@@ -59,7 +59,7 @@ Organization pages have an **Agents** tab (`/orgs/{org}/agents`):
 
 ## Providers
 
-Each version names its provider, so the engine can support several. Gemini is first. The free
+Each version names its provider, so different agents can use different ones. The free
 Gemini tier lets Google use prompts to improve its products, so use fake or public data only until
 you move to a paid key (`GEMINI_TIER=paid`). A version can also name an **AI connection**
 (`connection_id`), so that it runs on the organization's own key; see `docs/engine.md`.

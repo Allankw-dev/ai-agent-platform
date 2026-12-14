@@ -7,7 +7,7 @@ HTTP APIs) through controlled integrations, with humans approving anything sensi
 
 ## How it works
 
-1. **Create an agent**: name, instructions, a model (Gemini today, on your own key; the engine is provider-agnostic), and
+1. **Create an agent**: name, instructions, a model on your own AI account (Gemini, OpenRouter, Groq, Mistral, DeepSeek, or another service with the same format), and
    the tools it may use.
 2. **Run it**: by hand, through the API with an API key, on a schedule, or from a signed webhook.
 3. **The engine loops**: the model asks to use a tool, the platform validates the request, checks

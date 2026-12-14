@@ -82,8 +82,12 @@ fails immediately) for a model with no price, rather than silently never hitting
 
 ## Providers
 
-`app/engine/llm.py` defines the neutral message format and the `LLMClient` interface. Gemini is
-implemented (`app/engine/gemini.py`, REST over httpx). Adding a provider means writing one client,
+`app/engine/llm.py` defines the neutral message format and the `LLMClient` interface. Two clients
+exist: Gemini's (`app/engine/gemini.py`), and one for every service that offers the Chat Completions
+format (`app/engine/chat_completions.py`): OpenRouter, Groq, Mistral, DeepSeek, or any other by
+address. Both call out through `app/engine/provider_http.py`, which holds the rules they share: the
+key only goes to the configured address, redirects are not followed, 429 and 5xx are retried briefly,
+replies are read up to 20 MB, and a provider's own error text is never repeated. Adding a provider means writing one client,
 registering it in `provider_client` and giving it a kind in `AI_CONNECTIONS`; the engine does not
 change.
 
@@ -105,6 +109,18 @@ and the copy-agent code keep such a version from turning into one that uses the 
 can use, which generates no text. `GET /organizations/{org}/ai-status` says whether the organization
 can run agents at all. Google answers a wrong key with HTTP 400 and the reason `API_KEY_INVALID`, not
 with 401.
+
+Chat Completions notes:
+
+- What differs between services is one `Service` entry each. DeepSeek needs the model's
+  `reasoning_content` back on the next request; Groq refuses unknown message fields, so only the fields a
+  service is known to read are sent.
+- OpenRouter's model list is public, so a connection test asks `/key` first.
+- A service that does not count tokens gets an estimate (4 characters a token), so that token budgets
+  and quotas still work.
+- **Custom addresses** may only be https on port 443, and must resolve to public addresses: the check
+  is the HTTP tool's (`app/tools/netsafety.py`), made on the address really connected to. A model on
+  your own network, such as Ollama, can therefore not be used yet.
 
 Gemini notes:
 

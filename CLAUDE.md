@@ -110,4 +110,4 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
       read-only tools (built, awaiting acceptance),
       [ ] 6E evaluations, [ ] 6F monitoring, [ ] 6G conversations, 6H providers (replaced by
       `docs/ai-connections-design.md`: [x] A own keys with Gemini (built, awaiting acceptance),
-      [ ] B shared client, [ ] C OpenAI, [ ] D Anthropic)
+      [x] B shared client (built, awaiting acceptance), [ ] C OpenAI, [ ] D Anthropic)

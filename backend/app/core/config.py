@@ -48,7 +48,14 @@ class Settings(BaseSettings):
     )
 
     # LLM providers. Providers are swappable: each agent version names its provider and model.
-    enabled_llm_providers: list[str] = ["gemini"]
+    enabled_llm_providers: list[str] = [
+        "gemini",
+        "openrouter",
+        "groq",
+        "mistral",
+        "deepseek",
+        "custom",
+    ]
     gemini_api_key: SecretStr | None = None
     # "free" means Google may use prompts to improve its products: development with fake data only.
     gemini_tier: Literal["free", "paid"] = "free"

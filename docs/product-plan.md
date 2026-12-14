@@ -58,8 +58,8 @@ Public beta comes **before** billing: people have to find it useful before a pri
 1. **Finish 6D.** Approval notifications (ids and names only), the separate-approver setting, and
    retries for read-only tools. **Built.**
 2. **Own AI provider.** Organizations connect their own AI account, with the provider they choose.
-   Design and steps in `docs/ai-connections-design.md`: A (Gemini) is built; B (OpenRouter, Groq,
-   Mistral, DeepSeek and others) comes next. There is no free trial for now.
+   Design and steps in `docs/ai-connections-design.md`: A (Gemini) and B (OpenRouter,
+   Groq, Mistral, DeepSeek and others by address) are built. There is no free trial for now.
 3. **First five minutes.** A starter gallery, guided setup, and an Activity screen showing the
    record of actions and approvals. Templates use only tools that exist: for example a daily Slack
    summary, an API or website check that reports to Slack, and a reply drafter. Approval pages must

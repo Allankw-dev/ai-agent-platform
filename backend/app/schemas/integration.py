@@ -128,6 +128,30 @@ class AiConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class CustomAiConfig(BaseModel):
+    """An AI service that is reached by address. The key is saved as the secret, never in here."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_url: str
+
+    @field_validator("base_url")
+    @classmethod
+    def _address(cls, value: str) -> str:
+        # Imported here because the tools import this module.
+        from app.tools.base import ToolError
+        from app.tools.netsafety import parse_https_url
+
+        try:
+            address = parse_https_url(value)
+        except ToolError as exc:
+            raise ValueError(str(exc)) from None
+        if "?" in value or "#" in value:
+            raise ValueError("The address must not contain ? or #. Save the key as the secret.")
+        path = address.path_and_query.rstrip("/").removesuffix("/chat/completions")
+        return f"https://{address.host}{path.rstrip('/')}"
+
+
 def normalize_config(provider: IntegrationProvider, raw: dict[str, Any]) -> dict[str, Any]:
     """Validate `raw` for the provider and return the cleaned settings to store.
 
@@ -137,6 +161,8 @@ def normalize_config(provider: IntegrationProvider, raw: dict[str, Any]) -> dict
         return HttpConfig.model_validate(raw).model_dump()
     if provider is IntegrationProvider.SLACK:
         return SlackConfig.model_validate(raw).model_dump()
+    if provider is IntegrationProvider.CUSTOM_AI:
+        return CustomAiConfig.model_validate(raw).model_dump()
     if provider in AI_CONNECTIONS.values():
         return AiConfig.model_validate(raw).model_dump()
     raise ValueError(f"The {provider.value} integration is not available yet.")

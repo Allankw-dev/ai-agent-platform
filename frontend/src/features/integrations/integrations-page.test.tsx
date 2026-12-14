@@ -472,4 +472,66 @@ describe("AI providers", () => {
     await user.click(await screen.findByRole("button", { name: "Delete Our Gemini" }));
     expect(screen.getByText(/Agents that use it stop working/)).toBeInTheDocument();
   });
+
+  it("can be any of several companies, each with its own key page", async () => {
+    const user = userEvent.setup();
+    routeApi({ [LIST]: page([]) });
+    renderAs("owner");
+    await user.click(await screen.findByRole("button", { name: "Connect an AI provider" }));
+    const provider = screen.getByLabelText("Provider");
+    expect(within(provider).getAllByRole("option")).toHaveLength(6);
+    expect(screen.queryByText(/is new in Ackgate/)).not.toBeInTheDocument();
+
+    await user.selectOptions(provider, "openrouter");
+    expect(screen.getByLabelText("Name")).toHaveValue("OpenRouter");
+    expect(screen.getByRole("link", { name: "OpenRouter" })).toHaveAttribute(
+      "href",
+      "https://openrouter.ai/settings/keys",
+    );
+    expect(screen.getByText(/OpenRouter is new in Ackgate/)).toBeInTheDocument();
+
+    // A name somebody typed is kept.
+    await user.clear(screen.getByLabelText("Name"));
+    await user.type(screen.getByLabelText("Name"), "Mine");
+    await user.selectOptions(provider, "groq");
+    expect(screen.getByLabelText("Name")).toHaveValue("Mine");
+  });
+
+  it("can be any service by address", async () => {
+    const user = userEvent.setup();
+    const made = aiConnection({ provider: "custom_ai", has_credential: false });
+    routeApi({
+      [LIST]: page([]),
+      [`POST ${BASE}`]: made,
+      [`PUT ${BASE}/ai-1/credential`]: { ...made, has_credential: true },
+    });
+    renderAs("owner");
+    await user.click(await screen.findByRole("button", { name: "Connect an AI provider" }));
+    await user.selectOptions(screen.getByLabelText("Provider"), "custom_ai");
+    await user.type(screen.getByLabelText("API key"), KEY);
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    expect(screen.getByText("Enter the service's address.")).toBeInTheDocument();
+    expect(callsTo("POST", BASE)).toHaveLength(0);
+
+    await user.type(screen.getByLabelText("Address"), "https://ai.example.com/v1");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(callsTo("PUT", `${BASE}/ai-1/credential`)).toHaveLength(1));
+    const [, created] = callsTo("POST", BASE)[0] as [string, { body: unknown }];
+    expect(created.body).toEqual({
+      provider: "custom_ai",
+      name: "Another service",
+      config: { base_url: "https://ai.example.com/v1" },
+    });
+  });
+
+  it("keep their address while a key is saved", async () => {
+    const user = userEvent.setup();
+    const config = { base_url: "https://ai.example.com/v1" };
+    routeApi({ [LIST]: page([aiConnection({ provider: "custom_ai", config })]) });
+    renderAs("admin");
+    expect(await screen.findByText(/https:\/\/ai.example.com\/v1/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit settings of Our Gemini" }));
+    expect(screen.getByLabelText("Address")).toBeDisabled();
+    expect(screen.getByText(/Remove the saved key to change the address/)).toBeInTheDocument();
+  });
 });

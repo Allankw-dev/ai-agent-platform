@@ -3,10 +3,11 @@ import type {
   AgentRead,
   Integration,
   IntegrationProvider,
+  LLMProvider,
   MemoryConfig,
   ToolAssignmentInput,
 } from "@/lib/api/types";
-import { isAiProvider } from "@/features/integrations/integration-form-model";
+import { isAiProvider, llmProviderOf } from "@/features/integrations/integration-form-model";
 
 /**
  * The agent form's state and rules, kept free of React so they can be tested on their own.
@@ -95,6 +96,23 @@ export function resolveConnection(
   return usable.length === 1 ? usable[0].id : "";
 }
 
+/** Which provider an agent with this connection runs on. This server's own key is for Gemini. */
+export function providerOf(
+  values: AgentFormValues,
+  connectionId: string | null,
+  integrations: Pick<Integration, "id" | "provider">[] | undefined,
+): LLMProvider {
+  if (connectionId === null) return "gemini";
+  const chosen = integrations?.find((item) => item.id === connectionId);
+  return chosen && isAiProvider(chosen.provider) ? llmProviderOf(chosen.provider) : values.provider;
+}
+
+/** The model to show for a provider. One that was typed for another provider does not fit it. */
+export function modelFor(values: AgentFormValues, provider: LLMProvider): string {
+  if (provider === values.provider) return values.model;
+  return provider === "gemini" ? DEFAULT_MODEL : "";
+}
+
 /** The integration chosen for a tool, or "" when none is chosen yet. */
 export function integrationIdOf(selection: ToolSelection): string {
   const id = selection.config.integration_id;
@@ -104,6 +122,8 @@ export function integrationIdOf(selection: ToolSelection): string {
 export type AgentFormValues = {
   name: string;
   description: string;
+  /** The provider that `model` was typed for. */
+  provider: LLMProvider;
   model: string;
   /** The AI connection to use. null: this server's key. "": a choice is needed. */
   connectionId: string | null;
@@ -143,6 +163,7 @@ export function emptyFormValues(): AgentFormValues {
   return {
     name: "",
     description: "",
+    provider: "gemini",
     model: DEFAULT_MODEL,
     connectionId: null,
     instructions: "",
@@ -172,6 +193,7 @@ export function valuesFromAgent(agent: AgentRead): AgentFormValues {
   const limits = version.limits;
   return {
     ...values,
+    provider: version.provider,
     model: version.model,
     // A deleted connection leaves no id. It must not quietly turn into this server's key.
     connectionId: version.uses_connection ? (version.connection_id ?? "") : null,
@@ -290,7 +312,7 @@ export function toAgentConfig(values: AgentFormValues): AgentConfigInput {
     config: tool.config,
   }));
   return {
-    provider: "gemini",
+    provider: values.provider,
     connection_id: values.connectionId || null,
     model: values.model.trim(),
     system_instructions: values.instructions,

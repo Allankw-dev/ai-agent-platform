@@ -164,6 +164,7 @@ export function IntegrationCard({
           <IntegrationForm
             mode="edit"
             initial={fromIntegration(integration)}
+            keySaved={integration.has_credential}
             pending={update.isPending}
             error={update.error}
             onCancel={() => go("idle")}

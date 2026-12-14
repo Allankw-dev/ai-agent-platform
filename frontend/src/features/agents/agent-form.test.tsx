@@ -585,4 +585,48 @@ describe("choosing the AI provider", () => {
     expect(await screen.findByText(/The AI provider could not be reached/)).toBeInTheDocument();
     expect(suggestions(container)).toContain("gemini-3-flash-preview");
   });
+
+  it("starts with an empty model for another provider and sends that provider", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: PLATFORM_KEY,
+      [INTEGRATIONS]: pageOf([aiConnection({ provider: "groq", name: "Our Groq" })]),
+      [MODELS]: { models: [{ id: "llama-x", name: "Llama X" }] },
+    });
+    const { container } = renderForm();
+    const user = userEvent.setup();
+    const provider = await screen.findByLabelText("AI provider");
+    const model = screen.getByLabelText("Model");
+    expect(model).toHaveValue("gemini-3-flash-preview");
+    await user.selectOptions(provider, "ai-1");
+    expect(model).toHaveValue("");
+    await waitFor(() => expect(suggestions(container)).toEqual(["llama-x"]));
+    await fillBasics(user);
+    await user.click(screen.getByRole("button", { name: "Create agent" }));
+    expect(onSubmit).not.toHaveBeenCalled(); // a model must be named first
+
+    await user.type(model, "llama-x");
+    await user.selectOptions(provider, "platform");
+    expect(model).toHaveValue("gemini-3-flash-preview");
+    await user.selectOptions(provider, "ai-1");
+    expect(model).toHaveValue("llama-x"); // switching back loses nothing
+    await user.click(screen.getByRole("button", { name: "Create agent" }));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      provider: "groq",
+      connectionId: "ai-1",
+      model: "llama-x",
+    });
+  });
+
+  it("suggests no Gemini models for another provider whose list failed to load", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: OWN_KEY,
+      [INTEGRATIONS]: pageOf([aiConnection({ provider: "deepseek" })]),
+      [MODELS]: apiError(422, "ai_connection_failed", "The AI provider could not be reached."),
+    });
+    const { container } = renderForm();
+    expect(await screen.findByText(/The AI provider could not be reached/)).toBeInTheDocument();
+    expect(suggestions(container)).toEqual([]);
+  });
 });
