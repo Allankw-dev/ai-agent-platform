@@ -80,7 +80,10 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - Every write a worker makes goes through `RunRecorder`, which checks the worker's attempt number
   first (`RunSuperseded` means another worker took the run over: stop quietly, write nothing).
   Never write to a running run from the engine by another path.
-- A model call goes through the provider limiter (`get_llm_client` wraps the client); a new
+- A run uses exactly the AI account its version names (`uses_connection`, `connection_id`, or the
+  platform's key where `SHARE_PLATFORM_AI_KEY` allows it) and **never falls back to another key**. Only
+  `engine/connections.py` opens an AI connection. See `docs/ai-connections-design.md`.
+- A model call goes through the provider limiter (`limited` in `engine/llm.py` wraps the client); a new
   provider's client must be wrapped the same way.
 - Delivering changes as zips: a zip cannot delete files, so list deleted or moved files explicitly.
 - No decorative UI: every control must work.
@@ -105,4 +108,6 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
       acceptance), [x] 6B API keys (built, awaiting acceptance), [x] 6C schedules (built, awaiting
       acceptance), [x] 6D webhooks, approval alerts with the separate approver, and retries of
       read-only tools (built, awaiting acceptance),
-      [ ] 6E evaluations, [ ] 6F monitoring, [ ] 6G conversations, [ ] 6H providers
+      [ ] 6E evaluations, [ ] 6F monitoring, [ ] 6G conversations, 6H providers (replaced by
+      `docs/ai-connections-design.md`: [x] A own keys with Gemini (built, awaiting acceptance),
+      [ ] B shared client, [ ] C OpenAI, [ ] D Anthropic)

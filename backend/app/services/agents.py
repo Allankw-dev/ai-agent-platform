@@ -24,6 +24,7 @@ from app.schemas.agent import (
     VersionRead,
     VersionSummary,
 )
+from app.services import ai_connections as ai_connection_service
 from app.services import audit
 from app.services import deployments as deployment_service
 
@@ -102,6 +103,10 @@ async def _validate_config(
             "provider_not_enabled",
             f"The provider '{config.provider.value}' is not enabled on this server.",
         )
+    if config.connection_id is not None:
+        await ai_connection_service.check_choice(
+            session, org_id, config.provider, config.connection_id
+        )
 
     limits = config.limits
     ceilings: list[tuple[str, float | int | None, float | int]] = [
@@ -160,6 +165,8 @@ async def _insert_version(
         agent_id=agent.id,
         version=await agent_repo.next_version_number(session, agent.id),
         provider=config.provider,
+        uses_connection=config.connection_id is not None,
+        connection_id=config.connection_id,
         model=config.model,
         system_instructions=config.system_instructions,
         objectives=config.objectives,
@@ -191,10 +198,18 @@ async def _insert_version(
 
 async def _version_read(session: AsyncSession, version: AgentVersion) -> VersionRead:
     assigned = (await agent_repo.assignments_for(session, [version.id]))[version.id]
+    connection = (
+        await integration_repo.get(session, version.org_id, version.connection_id)
+        if version.connection_id is not None
+        else None
+    )
     return VersionRead(
         id=version.id,
         version=version.version,
         provider=version.provider,
+        uses_connection=version.uses_connection,
+        connection_id=version.connection_id,
+        connection_name=connection.name if connection else None,
         model=version.model,
         change_note=version.change_note,
         created_by_id=version.created_by_id,
@@ -447,11 +462,15 @@ async def duplicate(
     version = await agent_repo.get_version_by_id(session, ctx.org_id, source.current_version_id)
     if version is None:  # pragma: no cover - the FK guarantees it exists
         raise _not_found()
+    if version.uses_connection and version.connection_id is None:
+        # Its connection was deleted. A copy without one would run on the platform's key instead.
+        raise ai_connection_service.connection_not_found()
     assigned = (await agent_repo.assignments_for(session, [version.id]))[version.id]
 
     config = AgentConfig.model_validate(
         {
             "provider": version.provider,
+            "connection_id": version.connection_id,
             "model": version.model,
             "system_instructions": version.system_instructions,
             "objectives": version.objectives,

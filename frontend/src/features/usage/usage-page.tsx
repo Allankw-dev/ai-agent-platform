@@ -12,6 +12,11 @@ import { canManageLimits, canViewUsage } from "@/lib/permissions";
 
 const number = (value: number) => value.toLocaleString("en");
 const dollars = (value: number) => `$${value.toFixed(value < 1 ? 4 : 2)}`;
+/** An estimate leaves out models this server has no price for, so it says when it is not whole. */
+const estimate = (item: { cost_usd: number; unpriced_tokens: number }) => {
+  if (item.unpriced_tokens === 0) return dollars(item.cost_usd);
+  return item.cost_usd > 0 ? `At least ${dollars(item.cost_usd)}` : "Not known";
+};
 const total = (item: { input_tokens: number; output_tokens: number }) =>
   item.input_tokens + item.output_tokens;
 
@@ -140,7 +145,7 @@ function Today({ usage }: { usage: Usage }) {
           <div>
             <dt className="text-xs text-muted-foreground">Estimated cost today</dt>
             <dd>
-              <span className="font-medium">{dollars(today.cost_usd)}</span>
+              <span className="font-medium">{estimate(today)}</span>
               {limits.daily_cost_quota_usd != null && <> of ${limits.daily_cost_quota_usd}</>}
             </dd>
           </div>
@@ -162,13 +167,21 @@ function History({ days }: { days: UsageDay[] }) {
   const peak = Math.max(1, ...days.map(total));
   const tokens = days.reduce((sum, day) => sum + total(day), 0);
   const runs = days.reduce((sum, day) => sum + day.runs, 0);
-  const cost = days.reduce((sum, day) => sum + day.cost_usd, 0);
+  const cost = {
+    cost_usd: days.reduce((sum, day) => sum + day.cost_usd, 0),
+    unpriced_tokens: days.reduce((sum, day) => sum + day.unpriced_tokens, 0),
+  };
+  const costText = cost.unpriced_tokens
+    ? cost.cost_usd > 0
+      ? `at least ${dollars(cost.cost_usd)}`
+      : "cost not known"
+    : `about ${dollars(cost.cost_usd)}`;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Last {days.length} days</CardTitle>
         <CardDescription>
-          {number(runs)} runs, {number(tokens)} tokens, about {dollars(cost)}.
+          {number(runs)} runs, {number(tokens)} tokens, {costText}.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -230,7 +243,7 @@ function ByAgent({ usage }: { usage: Usage }) {
                   {agent.agent_name}
                 </th>
                 <td className="py-2 pr-4 text-right">{number(total(agent))}</td>
-                <td className="py-2 text-right">{dollars(agent.cost_usd)}</td>
+                <td className="py-2 text-right">{estimate(agent)}</td>
               </tr>
             ))}
           </tbody>

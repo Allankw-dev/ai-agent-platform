@@ -16,9 +16,19 @@ export function ConfigSummary({ version }: { version: VersionRead }) {
   const maxOutput = version.model_params.max_output_tokens;
   return (
     <dl className="space-y-4">
-      <Row label="Model">
-        {version.model} <span className="text-muted-foreground">({version.provider})</span>
+      <Row label="AI provider">
+        {!version.uses_connection ? (
+          "This server's key"
+        ) : version.connection_id ? (
+          version.connection_name
+        ) : (
+          <span className="text-danger">
+            Its AI connection was deleted. Edit the agent to choose another.
+          </span>
+        )}{" "}
+        <span className="text-muted-foreground">({version.provider})</span>
       </Row>
+      <Row label="Model">{version.model}</Row>
       <Row label="Instructions">
         <div className="max-h-64 overflow-auto rounded-lg border border-border bg-background p-3 whitespace-pre-wrap">
           {version.system_instructions}

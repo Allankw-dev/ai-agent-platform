@@ -17,12 +17,18 @@ import {
   MODEL_SUGGESTIONS,
   autoChooseIntegrations,
   integrationIdOf,
+  isUsableConnection,
+  resolveConnection,
   validateAgentForm,
   type AgentFormValues,
   type ToolSelection,
 } from "@/features/agents/agent-form-model";
-import { PROVIDER_LABELS, describeSettings } from "@/features/integrations/integration-form-model";
-import { useIntegrations, useTools } from "@/lib/api/queries";
+import {
+  PROVIDER_LABELS,
+  describeSettings,
+  isAiProvider,
+} from "@/features/integrations/integration-form-model";
+import { useAiStatus, useConnectionModels, useIntegrations, useTools } from "@/lib/api/queries";
 import type { Integration, ToolInfo } from "@/lib/api/types";
 
 type Props = {
@@ -108,6 +114,92 @@ function IntegrationChoice({
       {gone && (
         <p className="text-xs text-danger">
           The integration chosen earlier is disabled or deleted. Choose another.
+        </p>
+      )}
+    </div>
+  );
+}
+
+const PLATFORM = "platform";
+
+/** Whose AI account the agent runs on: this server's, where it is shared, or a connected one. */
+function ConnectionChoice({
+  orgId,
+  connections,
+  error,
+  platformKey,
+  chosen,
+  deleted,
+  problem,
+  onPick,
+}: {
+  orgId: string;
+  connections: Integration[] | undefined;
+  error: unknown;
+  platformKey: boolean | undefined;
+  /** null: this server's key. "": a choice is needed. */
+  chosen: string | null;
+  /** The saved version's connection was deleted, and none has been chosen since. */
+  deleted: boolean;
+  problem?: string;
+  onPick: (connectionId: string | null) => void;
+}) {
+  if (error) return <ErrorNotice error={error} />;
+  if (!connections || platformKey === undefined) {
+    return <p className="text-sm text-muted-foreground">Loading AI providers…</p>;
+  }
+  const usable = connections.filter(isUsableConnection);
+  const unusable = Boolean(chosen) && !usable.some((item) => item.id === chosen);
+  const value =
+    chosen === null ? (platformKey ? PLATFORM : "") : unusable || chosen === "" ? "" : chosen;
+
+  if (!platformKey && usable.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {unusable && "The AI connection chosen earlier cannot be used right now. "}
+        {deleted && "The AI connection this agent used was deleted. "}
+        Connect an AI provider to run agents. An owner or admin can do this in the{" "}
+        <Link href={`/orgs/${orgId}/integrations`} className="text-accent underline">
+          Integrations tab
+        </Link>
+        .
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor="agent-connection" className="text-sm font-medium">
+        AI provider
+      </label>
+      <Select
+        id="agent-connection"
+        className="w-full"
+        value={value}
+        aria-invalid={problem ? true : undefined}
+        onChange={(event) => onPick(event.target.value === PLATFORM ? null : event.target.value)}
+      >
+        {value === "" && <option value="">Choose an AI provider…</option>}
+        {platformKey && <option value={PLATFORM}>This server&apos;s Gemini key</option>}
+        {usable.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name} ({PROVIDER_LABELS[item.provider]})
+          </option>
+        ))}
+      </Select>
+      {deleted && (
+        <p className="text-xs text-danger">
+          The AI connection this agent used was deleted. Choose another.
+        </p>
+      )}
+      {unusable && (
+        <p className="text-xs text-danger">
+          The AI connection chosen earlier cannot be used right now: it is disabled, deleted or has
+          no key. Choose another, or ask an admin.
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="text-xs text-danger">
+          {problem}
         </p>
       )}
     </div>
@@ -267,9 +359,8 @@ export function AgentForm({
   onSubmit,
 }: Props) {
   const tools = useTools();
-  // Only fetch integrations when some tool in the catalog needs one.
-  const needsIntegrations = tools.data?.some((tool) => tool.provider) ?? false;
-  const integrations = useIntegrations(orgId, 100, needsIntegrations);
+  const integrations = useIntegrations(orgId, 100);
+  const aiStatus = useAiStatus(orgId);
   const [values, setValues] = useState<AgentFormValues>(initial);
 
   // A tool that needs an integration gets the only fitting one chosen for the person.
@@ -278,6 +369,14 @@ export function AgentForm({
     () => autoChooseIntegrations(values.tools, integrationItems),
     [values.tools, integrationItems],
   );
+  const connectionId = resolveConnection(
+    values.connectionId,
+    integrationItems,
+    aiStatus.data?.platform_key,
+  );
+  const models = useConnectionModels(orgId, connectionId);
+  const listedModels = models.data?.models ?? [];
+  const suggestions = listedModels.length ? listedModels.map((m) => m.id) : MODEL_SUGGESTIONS;
   const [errors, setErrors] = useState<ReturnType<typeof validateAgentForm>>({});
 
   const set = <K extends keyof AgentFormValues>(key: K, value: AgentFormValues[K]) =>
@@ -289,7 +388,7 @@ export function AgentForm({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    const submitted = { ...values, tools: resolvedTools };
+    const submitted = { ...values, connectionId, tools: resolvedTools };
     const found = validateAgentForm(submitted, mode);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -340,21 +439,17 @@ export function AgentForm({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
-            <div className="space-y-1.5">
-              <label htmlFor="agent-provider" className="text-sm font-medium">
-                Provider
-              </label>
-              <Select
-                id="agent-provider"
-                className="w-full"
-                value="gemini"
-                disabled
-                onChange={() => {}}
-              >
-                <option value="gemini">Gemini</option>
-              </Select>
-            </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ConnectionChoice
+              orgId={orgId}
+              connections={integrationItems?.filter((item) => isAiProvider(item.provider))}
+              error={integrations.error ?? aiStatus.error}
+              platformKey={aiStatus.data?.platform_key}
+              chosen={connectionId}
+              deleted={values.connectionId === ""}
+              problem={errors.connectionId}
+              onPick={(next) => set("connectionId", next)}
+            />
             <Field
               id="agent-model"
               label="Model"
@@ -362,11 +457,15 @@ export function AgentForm({
               value={values.model}
               onChange={text("model")}
               error={errors.model}
-              hint="Pick a suggestion or type any model name. Free models are sometimes overloaded: if runs fail, try another."
+              hint={
+                models.error
+                  ? `The models could not be listed: ${models.error.message} You can still type a name.`
+                  : "Pick a suggestion or type any model name. Free models are sometimes overloaded: if runs fail, try another."
+              }
               autoComplete="off"
             />
             <datalist id="agent-model-suggestions">
-              {MODEL_SUGGESTIONS.map((name) => (
+              {suggestions.map((name) => (
                 <option key={name} value={name} />
               ))}
             </datalist>
@@ -412,7 +511,7 @@ export function AgentForm({
               orgId={orgId}
               integrations={{
                 items: integrations.data?.items,
-                loading: needsIntegrations && integrations.isPending && !integrations.error,
+                loading: integrations.isPending && !integrations.error,
                 error: integrations.error,
               }}
               onChange={(next) => set("tools", next)}

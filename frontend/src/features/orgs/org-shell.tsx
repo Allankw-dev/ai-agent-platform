@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { ErrorNotice } from "@/components/error-notice";
+import { ConnectAiBanner } from "@/features/orgs/connect-ai-banner";
 import { OrgProvider } from "@/features/orgs/org-context";
 import { RunsStoppedBanner } from "@/features/orgs/runs-stopped-banner";
 import { ApiError } from "@/lib/api-client";
@@ -124,6 +125,7 @@ export function OrgShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
         <RunsStoppedBanner orgId={org.id} role={org.role} />
+        <ConnectAiBanner orgId={org.id} role={org.role} />
         {children}
       </div>
     </OrgProvider>

@@ -8,15 +8,21 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { TextareaField } from "@/components/ui/textarea";
 import {
-  CREATABLE_PROVIDERS,
+  AI_PROVIDERS,
+  EMPTY_AI_FORM,
   EMPTY_FORM,
+  KEY_PAGES,
   PROVIDER_LABELS,
+  SERVICE_PROVIDERS,
+  isAiProvider,
   type CreatableProvider,
   type IntegrationFormValues,
 } from "@/features/integrations/integration-form-model";
 
 type Props = {
   mode: "create" | "edit";
+  /** When adding: an AI provider, or another service. */
+  kind?: "ai" | "service";
   initial?: IntegrationFormValues;
   pending: boolean;
   error: unknown;
@@ -28,8 +34,20 @@ type Props = {
  * Adds an integration or edits its settings. The secret box exists only when adding: after that,
  * a secret is replaced from its own form, because it can never be shown or edited in place.
  */
-export function IntegrationForm({ mode, initial, pending, error, onSubmit, onCancel }: Props) {
-  const [values, setValues] = useState<IntegrationFormValues>(initial ?? EMPTY_FORM);
+export function IntegrationForm({
+  mode,
+  kind = "service",
+  initial,
+  pending,
+  error,
+  onSubmit,
+  onCancel,
+}: Props) {
+  const [values, setValues] = useState<IntegrationFormValues>(
+    initial ?? (kind === "ai" ? EMPTY_AI_FORM : EMPTY_FORM),
+  );
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const keyPage = isAiProvider(values.provider) ? KEY_PAGES[values.provider] : null;
   const [nameError, setNameError] = useState<string | null>(null);
   const idPrefix = mode === "create" ? "new-integration" : "edit-integration";
 
@@ -48,13 +66,18 @@ export function IntegrationForm({ mode, initial, pending, error, onSubmit, onCan
           return;
         }
         setNameError(null);
+        if (mode === "create" && keyPage && !values.secret.trim()) {
+          setKeyError("Paste your key.");
+          return;
+        }
+        setKeyError(null);
         onSubmit({ ...values, name: values.name.trim() });
       }}
     >
       {mode === "create" && (
         <div className="space-y-1.5">
           <label htmlFor={`${idPrefix}-provider`} className="text-sm font-medium">
-            Type
+            {kind === "ai" ? "Provider" : "Type"}
           </label>
           <Select
             id={`${idPrefix}-provider`}
@@ -62,7 +85,7 @@ export function IntegrationForm({ mode, initial, pending, error, onSubmit, onCan
             value={values.provider}
             onChange={(event) => set("provider", event.target.value as CreatableProvider)}
           >
-            {CREATABLE_PROVIDERS.map((provider) => (
+            {(kind === "ai" ? AI_PROVIDERS : SERVICE_PROVIDERS).map((provider) => (
               <option key={provider} value={provider}>
                 {PROVIDER_LABELS[provider]}
               </option>
@@ -81,7 +104,7 @@ export function IntegrationForm({ mode, initial, pending, error, onSubmit, onCan
         onChange={(event) => set("name", event.target.value)}
       />
 
-      {values.provider === "http" ? (
+      {keyPage ? null : values.provider === "http" ? (
         <>
           <TextareaField
             id={`${idPrefix}-hosts`}
@@ -120,7 +143,34 @@ export function IntegrationForm({ mode, initial, pending, error, onSubmit, onCan
         />
       )}
 
-      {mode === "create" && (
+      {mode === "create" && keyPage && (
+        <>
+          <Field
+            id={`${idPrefix}-secret`}
+            type="password"
+            autoComplete="new-password"
+            label="API key"
+            hint="It is stored encrypted and can never be shown again."
+            error={keyError}
+            value={values.secret}
+            onChange={(event) => set("secret", event.target.value)}
+          />
+          <p className="text-sm text-muted-foreground">
+            Get a key from{" "}
+            <a
+              href={keyPage.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent underline"
+            >
+              {keyPage.label}
+            </a>
+            . You pay the provider directly. Free plans may let the provider use what is sent to it,
+            so check its terms before agents handle real customer data.
+          </p>
+        </>
+      )}
+      {mode === "create" && !keyPage && (
         <Field
           id={`${idPrefix}-secret`}
           type="password"
@@ -139,7 +189,13 @@ export function IntegrationForm({ mode, initial, pending, error, onSubmit, onCan
       <ErrorNotice error={error} />
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : mode === "create" ? "Add integration" : "Save settings"}
+          {pending
+            ? "Saving…"
+            : mode === "create"
+              ? keyPage
+                ? "Connect"
+                : "Add integration"
+              : "Save settings"}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel

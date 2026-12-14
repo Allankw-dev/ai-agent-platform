@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     # "free" means Google may use prompts to improve its products: development with fake data only.
     gemini_tier: Literal["free", "paid"] = "free"
+    # Whether organizations without a connection of their own may use GEMINI_API_KEY. Unset means
+    # yes in development and no in production, where open sign-up would spend the operator's key.
+    share_platform_ai_key: bool | None = None
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     llm_timeout_seconds: float = 60.0
     # Estimated USD per million tokens, per model name. Empty by default because prices change
@@ -141,6 +144,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    @property
+    def platform_ai_key_shared(self) -> bool:
+        if self.share_platform_ai_key is None:
+            return not self.is_production
+        return self.share_platform_ai_key
 
 
 @lru_cache

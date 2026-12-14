@@ -22,6 +22,7 @@ class IntegrationProvider(enum.StrEnum):
     GOOGLE_CALENDAR = "google_calendar"
     HTTP = "http"
     WEBHOOK = "webhook"
+    GEMINI = "gemini"  # an AI connection: the organization's own key with that provider
 
 
 class IntegrationStatus(enum.StrEnum):
@@ -129,3 +130,9 @@ class MessageRole(enum.StrEnum):
 class LLMProvider(enum.StrEnum):
     GEMINI = "gemini"
     ANTHROPIC = "anthropic"
+
+
+# The kind of integration that holds an organization's own key for each AI provider.
+AI_CONNECTIONS: dict[LLMProvider, IntegrationProvider] = {
+    LLMProvider.GEMINI: IntegrationProvider.GEMINI,
+}

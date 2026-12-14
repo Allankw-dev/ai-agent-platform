@@ -7,6 +7,8 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { apiFetch } from "@/lib/api-client";
 import { followRunEvents } from "@/lib/run-events";
 import type {
+  AiStatus,
+  ConnectionModels,
   AgentConfigInput,
   AgentListItem,
   AgentRead,
@@ -74,6 +76,9 @@ export const keys = {
   run: (orgId: string, runId: string) => ["run", orgId, runId] as const,
   integrations: (orgId: string) => ["integrations", orgId] as const,
   integrationList: (orgId: string, limit: number) => ["integrations", orgId, limit] as const,
+  // Under "integrations", so that changing a connection or its key refreshes these too.
+  aiStatus: (orgId: string) => ["integrations", orgId, "ai-status"] as const,
+  connectionModels: (orgId: string, id: string) => ["integrations", orgId, "models", id] as const,
   schedules: (orgId: string) => ["schedules", orgId] as const,
   scheduleList: (orgId: string, filters: unknown) => ["schedules", orgId, "list", filters] as const,
   schedule: (orgId: string, id: string) => ["schedules", orgId, "one", id] as const,
@@ -532,6 +537,36 @@ export function useIntegrations(orgId: string, limit: number, active = true) {
       apiFetch<Page<Integration>>(`/organizations/${orgId}/integrations`, { query: { limit } }),
     enabled,
   });
+}
+
+/** Whether this organization's agents can reach an AI model. Anyone in it may ask. */
+export function useAiStatus(orgId: string) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.aiStatus(orgId),
+    queryFn: () => apiFetch<AiStatus>(`/organizations/${orgId}/ai-status`),
+    enabled,
+  });
+}
+
+const fetchConnectionModels = (orgId: string, connectionId: string) =>
+  apiFetch<ConnectionModels>(`/organizations/${orgId}/integrations/${connectionId}/models`);
+
+/** The models a connection's key can use, for the agent form. The provider is asked, so cache it. */
+export function useConnectionModels(orgId: string, connectionId: string | null) {
+  const enabled = useEnabled() && Boolean(connectionId);
+  return useQuery({
+    queryKey: keys.connectionModels(orgId, connectionId ?? ""),
+    queryFn: () => fetchConnectionModels(orgId, connectionId ?? ""),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** The Test button: always asks the provider again. */
+export function useTestConnection(orgId: string, connectionId: string) {
+  return useMutation({ mutationFn: () => fetchConnectionModels(orgId, connectionId) });
 }
 
 export function useCreateIntegration(orgId: string) {

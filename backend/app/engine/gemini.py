@@ -9,6 +9,8 @@ No SDK is needed: the engine uses one endpoint and a handful of fields. Notes th
   against the full schema before running it.
 - Output tokens include "thinking" tokens (`thoughtsTokenCount`), which are billed as output.
 - 429 and 5xx responses are retried briefly; the free tier has strict per-minute limits.
+- A wrong key is answered with a 400 (reason API_KEY_INVALID), not with a 401.
+- Redirects are never followed, so the key is only ever sent to the configured address.
 """
 
 import asyncio
@@ -24,6 +26,7 @@ from app.engine.llm import (
     LLMError,
     LLMResponse,
     Message,
+    ModelInfo,
     ToolCall,
     ToolSpec,
 )
@@ -34,6 +37,10 @@ RETRY_DELAYS = (2.0, 6.0)  # seconds between attempts for 429 / 5xx (so three at
 # A request that already made us wait this long before failing will not recover in a few seconds
 # (an overloaded model can take close to a minute to say so), so it is not retried.
 SLOW_FAILURE_SECONDS = 15.0
+# Listing models: the largest page Google allows, and a bound on pages that never end.
+MODELS_PER_PAGE = 1000
+MAX_MODEL_PAGES = 5
+UNREADABLE = "The AI provider's reply could not be read. Try again."
 
 # The subset of JSON Schema that Gemini's function declarations understand.
 _SCHEMA_KEYS = {
@@ -129,9 +136,39 @@ def to_gemini_contents(messages: list[Message]) -> list[dict[str, Any]]:
     return contents
 
 
+def _key_was_refused(response: httpx.Response) -> bool:
+    if response.status_code in (401, 403):
+        return True
+    if response.status_code != 400:
+        return False
+    try:
+        details = response.json()["error"]["details"]
+        return any(detail.get("reason") == "API_KEY_INVALID" for detail in details)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _json_object(response: httpx.Response) -> dict[str, Any]:
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        raise LLMError(UNREADABLE)
+    return payload
+
+
+def _model_info(raw: Any) -> ModelInfo | None:
+    """One entry of Google's list, or None for a model that cannot answer (such as embeddings)."""
+    if not isinstance(raw, dict) or "generateContent" not in (
+        raw.get("supportedGenerationMethods") or []
+    ):
+        return None
+    model = str(raw.get("name") or "").removeprefix("models/")
+    return ModelInfo(id=model, name=str(raw.get("displayName") or model)) if model else None
+
+
 def _error_for_status(status: int, model: str) -> LLMError:
-    if status in (401, 403):
-        return LLMError("The AI provider rejected the platform's API key.")
     if status == 404:
         return LLMError(f"The AI provider does not know the model {model!r}.")
     if status == 429:
@@ -156,11 +193,13 @@ class GeminiClient:
         api_key: str,
         base_url: str,
         timeout: float,
+        key_name: str = "the platform's API key",
         retry_delays: tuple[float, ...] = RETRY_DELAYS,
         transport: httpx.AsyncBaseTransport | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._api_key = api_key
+        self._key_name = key_name
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._retry_delays = retry_delays
@@ -198,9 +237,54 @@ class GeminiClient:
         data = await self._post(model, body)
         return self._parse(data)
 
+    async def list_models(self) -> list[ModelInfo]:
+        """The models this key can use to answer. Generates nothing, so it costs no tokens."""
+        headers = self._headers()
+        found: list[ModelInfo] = []
+        page = ""
+        async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
+            for _ in range(MAX_MODEL_PAGES):
+                params: dict[str, str | int] = {"pageSize": MODELS_PER_PAGE}
+                if page:
+                    params["pageToken"] = page
+                try:
+                    response = await client.get(
+                        f"{self._base_url}/models", params=params, headers=headers
+                    )
+                except httpx.HTTPError as exc:
+                    log.warning("llm.connection_error", error=type(exc).__name__)
+                    raise LLMError("The AI provider could not be reached.") from exc
+                if response.status_code != 200:
+                    log.warning("llm.status_error", status=response.status_code)
+                    raise self._error(response, "models")
+                data = _json_object(response)
+                models = data.get("models", [])
+                if not isinstance(models, list):
+                    raise LLMError(UNREADABLE)
+                found += [info for info in map(_model_info, models) if info is not None]
+                page = str(data.get("nextPageToken") or "")
+                if not page:
+                    break
+        return found
+
+    def _headers(self) -> dict[str, str]:
+        key = self._api_key
+        if not key.isascii() or not key.isprintable() or " " in key:
+            # Sending it would fail inside the HTTP library, with the key in the error's text.
+            raise LLMError(
+                f"The AI provider cannot accept {self._key_name}: it contains characters that no "
+                "key has. Copy the key again and save it."
+            )
+        return {"x-goog-api-key": key, "content-type": "application/json"}
+
+    def _error(self, response: httpx.Response, model: str) -> LLMError:
+        if _key_was_refused(response):
+            return LLMError(f"The AI provider rejected {self._key_name}.")
+        return _error_for_status(response.status_code, model)
+
     async def _post(self, model: str, body: dict[str, Any]) -> dict[str, Any]:
         url = f"{self._base_url}/models/{model}:generateContent"
-        headers = {"x-goog-api-key": self._api_key, "content-type": "application/json"}
+        headers = self._headers()
         attempts = len(self._retry_delays) + 1
         async with httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client:
             for attempt in range(attempts):
@@ -221,15 +305,14 @@ class GeminiClient:
                     raise LLMError("The AI provider could not be reached.") from exc
 
                 if response.status_code == 200:
-                    payload = response.json()
-                    return payload if isinstance(payload, dict) else {}
+                    return _json_object(response)
                 retryable = response.status_code == 429 or response.status_code >= 500
                 slow = self._clock() - started > SLOW_FAILURE_SECONDS
                 if retryable and not slow and attempt < attempts - 1:
                     await asyncio.sleep(self._retry_delays[attempt])
                     continue
                 log.warning("llm.status_error", status=response.status_code, model=model)
-                raise _error_for_status(response.status_code, model)
+                raise self._error(response, model)
         raise LLMError("The AI provider could not be reached.")  # pragma: no cover
 
     @staticmethod

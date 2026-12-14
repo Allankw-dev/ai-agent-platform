@@ -98,6 +98,10 @@ export type VersionRead = VersionSummary & {
   objectives: string | null;
   // Stored as JSON, so older versions may lack newer keys.
   model_params: { max_output_tokens?: number | null };
+  /** True with no connection_id means that the AI connection was deleted. */
+  uses_connection: boolean;
+  connection_id: string | null;
+  connection_name: string | null;
   memory_config: Partial<MemoryConfig>;
   limits: Partial<Limits>;
   tools: ToolAssignmentRead[];
@@ -128,6 +132,8 @@ export type ToolAssignmentInput = {
 /** What the API accepts for one version of an agent. */
 export type AgentConfigInput = {
   provider: LLMProvider;
+  /** The organization's own AI connection, or null for this server's key. */
+  connection_id: string | null;
   model: string;
   system_instructions: string;
   objectives: string | null;
@@ -226,7 +232,7 @@ export type RunDetail = RunRead & {
 // ---------- integrations ----------
 
 export type IntegrationProvider =
-  "http" | "slack" | "github" | "gmail" | "google_calendar" | "webhook";
+  "http" | "slack" | "github" | "gmail" | "google_calendar" | "webhook" | "gemini";
 export type IntegrationStatus = "active" | "disabled" | "error";
 
 /**
@@ -246,6 +252,17 @@ export type Integration = {
   created_at: string;
   updated_at: string;
 };
+
+/** Whether an organization's agents can reach an AI model at all. */
+export type AiStatus = {
+  /** This server shares a key of its own with organizations. */
+  platform_key: boolean;
+  /** At least one AI connection is enabled and has a key. */
+  connected: boolean;
+};
+
+/** The models an AI connection's key can use. */
+export type ConnectionModels = { models: { id: string; name: string }[] };
 
 // ---------- approvals ----------
 
@@ -312,6 +329,8 @@ export type UsageToday = {
   input_tokens: number;
   output_tokens: number;
   cost_usd: number;
+  /** Tokens of models this server has no price for, so cost_usd leaves them out. */
+  unpriced_tokens: number;
   /** What runs still in progress may yet use (their reservation minus what they have spent). */
   reserved_tokens: number;
   /** Runs queued or running right now. */
@@ -324,6 +343,7 @@ export type UsageDay = {
   input_tokens: number;
   output_tokens: number;
   cost_usd: number;
+  unpriced_tokens: number;
 };
 export type AgentUsage = {
   agent_id: string;
@@ -331,6 +351,7 @@ export type AgentUsage = {
   input_tokens: number;
   output_tokens: number;
   cost_usd: number;
+  unpriced_tokens: number;
 };
 export type Usage = {
   limits: OrgLimits;

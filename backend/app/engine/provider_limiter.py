@@ -6,6 +6,9 @@ count has to live somewhere every worker can see: Redis. Two limits, both option
 - concurrent calls in flight, and
 - calls started per minute.
 
+An organization's own AI connection has its own quota with the provider, so it is counted apart
+(the `scope`): one organization's calls never use up another's.
+
 Each call takes a *lease* that expires on its own, so a worker that dies mid-call cannot hold a slot
 forever. A call that finds the provider full waits briefly (the wait counts against the run's own
 time limit) and then fails with a clear message. If Redis itself cannot be reached the call goes
@@ -91,13 +94,17 @@ class ProviderLimiter:
     def limits_for(self, provider: str) -> tuple[int, int]:
         return self._max_concurrent.get(provider, 0), self._per_minute.get(provider, 0)
 
-    async def _try(self, client: Any, provider: str, token: str) -> int:
+    def _key(self, provider: str, scope: str | None) -> str:
+        return f"{self._prefix}:{provider}:{scope}" if scope else f"{self._prefix}:{provider}"
+
+    async def _try(self, client: Any, provider: str, token: str, scope: str | None = None) -> int:
         max_calls, per_minute = self.limits_for(provider)
+        key = self._key(provider, scope)
         result = await client.eval(
             ACQUIRE,
             2,
-            f"{self._prefix}:{provider}:slots",
-            f"{self._prefix}:{provider}:window",
+            f"{key}:slots",
+            f"{key}:window",
             token,
             self._lease_ms,
             max_calls,
@@ -106,8 +113,8 @@ class ProviderLimiter:
         return int(result)
 
     @asynccontextmanager
-    async def slot(self, provider: str) -> AsyncIterator[None]:
-        """Hold one of the provider's call slots for the duration of the block."""
+    async def slot(self, provider: str, *, scope: str | None = None) -> AsyncIterator[None]:
+        """Hold one of the provider's call slots (or the connection's) during the block."""
         if self.limits_for(provider) == (0, 0):
             yield
             return
@@ -118,7 +125,7 @@ class ProviderLimiter:
             deadline = time.monotonic() + self._wait
             while True:
                 try:
-                    verdict = await self._try(client, provider, token)
+                    verdict = await self._try(client, provider, token, scope)
                 except (redis.RedisError, OSError, TimeoutError):
                     log.warning("provider_limiter.redis_unavailable", provider=provider)
                     break  # fail open: see the module docstring
@@ -126,25 +133,26 @@ class ProviderLimiter:
                     taken = True
                     break
                 if time.monotonic() >= deadline:
-                    raise ProviderBusy(self._busy_message(provider, verdict))
+                    raise ProviderBusy(self._busy_message(provider, scope, verdict))
                 await asyncio.sleep(POLL_SECONDS + random.uniform(0, POLL_SECONDS / 2))  # noqa: S311 (jitter, not security)
             yield
         finally:
             if taken:
                 try:
-                    await client.zrem(f"{self._prefix}:{provider}:slots", token)
+                    await client.zrem(f"{self._key(provider, scope)}:slots", token)
                 except (redis.RedisError, OSError, TimeoutError):
                     log.warning("provider_limiter.release_failed", provider=provider)
             await client.aclose()
 
-    def _busy_message(self, provider: str, verdict: int) -> str:
+    def _busy_message(self, provider: str, scope: str | None, verdict: int) -> str:
+        where = "with this AI connection" if scope else "on this platform"
         if verdict == 2:
             return (
-                f"The {provider} provider's calls-per-minute limit on this platform is used up "
-                "right now. Try again in a minute."
+                f"The {provider} provider's calls-per-minute limit {where} is used up right now. "
+                "Try again in a minute."
             )
         return (
-            f"The {provider} provider is busy with other runs on this platform right now. "
+            f"The {provider} provider is busy with other runs {where} right now. "
             "Try again in a moment."
         )
 
@@ -152,10 +160,18 @@ class ProviderLimiter:
 class LimitedLLM:
     """Any model client, made to take a slot from the limiter for each call."""
 
-    def __init__(self, inner: LLMClient, provider: str, limiter: ProviderLimiter) -> None:
+    def __init__(
+        self,
+        inner: LLMClient,
+        provider: str,
+        limiter: ProviderLimiter,
+        *,
+        scope: str | None = None,
+    ) -> None:
         self._inner = inner
         self._provider = provider
         self._limiter = limiter
+        self._scope = scope
 
     async def complete(
         self,
@@ -166,7 +182,7 @@ class LimitedLLM:
         tools: list[ToolSpec],
         max_output_tokens: int | None,
     ) -> LLMResponse:
-        async with self._limiter.slot(self._provider):
+        async with self._limiter.slot(self._provider, scope=self._scope):
             return await self._inner.complete(
                 model=model,
                 system=system,

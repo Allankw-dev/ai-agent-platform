@@ -215,3 +215,26 @@ def test_by_default_gemini_is_limited_to_four_calls_at_once() -> None:
     settings: Any = Settings()
     assert settings.provider_max_concurrent_calls == {"gemini": 4}
     assert settings.provider_calls_per_minute == {}
+
+
+async def test_each_connection_has_its_own_share(prefix: str) -> None:
+    """One organization's calls never use up another's, though both use the same provider."""
+    gate = limiter(prefix, concurrent=1, wait=0.1)
+    async with gate.slot("gemini", scope="connection-a"):
+        async with gate.slot("gemini", scope="connection-b"):
+            pass
+        async with gate.slot("gemini"):  # the platform's own key is counted apart too
+            pass
+        with pytest.raises(ProviderBusy, match="this AI connection"):
+            async with gate.slot("gemini", scope="connection-a"):
+                pass
+
+
+async def test_a_limited_client_counts_against_its_own_connection(prefix: str) -> None:
+    gate = limiter(prefix, concurrent=1, wait=0.1)
+    ours = LimitedLLM(ScriptedLLM(reply("ok")), "gemini", gate, scope="connection-a")
+    async with gate.slot("gemini", scope="connection-b"):
+        response = await ours.complete(
+            model="m", system="s", messages=[], tools=[], max_output_tokens=None
+        )
+    assert response.text == "ok"

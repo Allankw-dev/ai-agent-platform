@@ -25,3 +25,25 @@ def test_secrets_are_not_exposed_in_repr(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "sk-test-secret" not in repr(settings)
     assert settings.anthropic_api_key is not None
     assert settings.anthropic_api_key.get_secret_value() == "sk-test-secret"
+
+
+@pytest.mark.parametrize(
+    ("env", "setting", "allowed"),
+    [
+        ("development", None, True),
+        ("test", None, True),
+        ("production", None, False),
+        ("production", "true", True),
+        ("development", "false", False),
+    ],
+)
+def test_who_may_use_the_platforms_own_ai_key(
+    monkeypatch: pytest.MonkeyPatch, env: str, setting: str | None, allowed: bool
+) -> None:
+    """In production everyone brings their own key unless the operator decides otherwise."""
+    monkeypatch.setenv("APP_ENV", env)
+    if setting is None:
+        monkeypatch.delenv("SHARE_PLATFORM_AI_KEY", raising=False)
+    else:
+        monkeypatch.setenv("SHARE_PLATFORM_AI_KEY", setting)
+    assert Settings().platform_ai_key_shared is allowed

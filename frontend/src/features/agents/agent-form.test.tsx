@@ -11,9 +11,14 @@ import {
 import { apiError, apiFetch, routeApi } from "@/test/api-mock";
 import {
   agent,
+  AI_STATUS,
+  aiConnection,
   CATALOG,
   CATALOG_WITH_HTTP,
+  NOTHING_CONNECTED,
+  OWN_KEY,
   pageOf,
+  PLATFORM_KEY,
   SLACK_SEND,
   version,
   CALCULATOR,
@@ -55,7 +60,11 @@ beforeEach(() => {
   resetAuth();
   apiFetch.mockReset();
   onSubmit.mockReset();
-  routeApi({ "GET /tools": CATALOG });
+  routeApi({
+    "GET /tools": CATALOG,
+    [AI_STATUS]: PLATFORM_KEY,
+    "GET /organizations/org-1/integrations": pageOf([]),
+  });
 });
 
 async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
@@ -189,17 +198,6 @@ describe("AgentForm", () => {
     expect(onSubmit.mock.calls[0][0].model).toBe("gemini-future-model-9");
   });
 
-  it("offers only the providers the platform has enabled", () => {
-    renderForm();
-    const provider = screen.getByLabelText("Provider");
-    expect(provider).toBeDisabled();
-    expect(
-      within(provider)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Gemini"]);
-  });
-
   it("hides the change note when creating and shows it when editing", async () => {
     const { unmount } = renderForm();
     expect(screen.queryByLabelText("What changed? (optional)")).not.toBeInTheDocument();
@@ -287,16 +285,12 @@ describe("AgentForm", () => {
     const LIST = "GET /organizations/org-1/integrations";
 
     function withIntegrations(items: Integration[]) {
-      routeApi({ "GET /tools": CATALOG_WITH_HTTP, [LIST]: pageOf(items) });
+      routeApi({
+        "GET /tools": CATALOG_WITH_HTTP,
+        [AI_STATUS]: PLATFORM_KEY,
+        [LIST]: pageOf(items),
+      });
     }
-
-    it("does not even ask for integrations when no tool needs one", async () => {
-      renderForm();
-      await screen.findByRole("checkbox", { name: "Calculator" });
-      expect(apiFetch.mock.calls.some(([path]) => String(path).includes("/integrations"))).toBe(
-        false,
-      );
-    });
 
     it("offers only active integrations of the right type, with what they allow", async () => {
       withIntegrations([
@@ -467,5 +461,128 @@ describe("AgentForm", () => {
       expect(approval).toBeChecked();
       expect(approval).toBeDisabled();
     });
+  });
+});
+
+describe("choosing the AI provider", () => {
+  const INTEGRATIONS = "GET /organizations/org-1/integrations";
+  const MODELS = "GET /organizations/org-1/integrations/ai-1/models";
+  const listed = { models: [{ id: "gemini-a", name: "Gemini A" }] };
+  const suggestions = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll("#agent-model-suggestions option")).map((option) =>
+      option.getAttribute("value"),
+    );
+
+  it("offers this server's key and every usable connection", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: PLATFORM_KEY,
+      [INTEGRATIONS]: pageOf([
+        aiConnection(),
+        aiConnection({ id: "ai-2", name: "Off", status: "disabled" }),
+        aiConnection({ id: "ai-3", name: "No key", has_credential: false }),
+        aiConnection({ id: "web", name: "Weather", provider: "http" }),
+      ]),
+      [MODELS]: listed,
+    });
+    const { container } = renderForm();
+    const provider = await screen.findByLabelText("AI provider");
+    expect(
+      within(provider)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["This server's Gemini key", "Our Gemini (Google Gemini)"]);
+
+    const user = userEvent.setup();
+    await user.selectOptions(provider, "ai-1");
+    // The models offered are the ones that key can really use.
+    await waitFor(() => expect(suggestions(container)).toEqual(["gemini-a"]));
+    await fillBasics(user);
+    await user.click(screen.getByRole("button", { name: "Create agent" }));
+    expect(onSubmit.mock.calls[0][0].connectionId).toBe("ai-1");
+  });
+
+  it("chooses the only connection when the server shares no key", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: OWN_KEY,
+      [INTEGRATIONS]: pageOf([aiConnection()]),
+      [MODELS]: listed,
+    });
+    renderForm();
+    expect(await screen.findByLabelText("AI provider")).toHaveValue("ai-1");
+    expect(screen.queryByText(/This server's Gemini key/)).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await fillBasics(user);
+    await user.click(screen.getByRole("button", { name: "Create agent" }));
+    expect(onSubmit.mock.calls[0][0].connectionId).toBe("ai-1");
+  });
+
+  it("says where to connect one when there is none, and still lets the agent be saved", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: NOTHING_CONNECTED,
+      [INTEGRATIONS]: pageOf([]),
+    });
+    renderForm();
+    expect(await screen.findByText(/Connect an AI provider to run agents/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Integrations tab" })).toHaveAttribute(
+      "href",
+      "/orgs/org-1/integrations",
+    );
+    const user = userEvent.setup();
+    await fillBasics(user);
+    await user.click(screen.getByRole("button", { name: "Create agent" }));
+    expect(onSubmit.mock.calls[0][0].connectionId).toBeNull();
+  });
+
+  it("asks for another one when the agent's connection was deleted", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: PLATFORM_KEY,
+      [INTEGRATIONS]: pageOf([aiConnection()]),
+      [MODELS]: listed,
+    });
+    renderForm({
+      mode: "edit",
+      submitLabel: "Save changes",
+      initial: valuesFromAgent(
+        agent({ current_version: version(1, { uses_connection: true, connection_id: null }) }),
+      ),
+    });
+    const provider = await screen.findByLabelText("AI provider");
+    expect(provider).toHaveValue("");
+    expect(
+      screen.getByText("The AI connection this agent used was deleted. Choose another."),
+    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByText("Choose an AI provider.")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("says when the chosen connection is disabled", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: PLATFORM_KEY,
+      [INTEGRATIONS]: pageOf([aiConnection({ status: "disabled" })]),
+      [MODELS]: apiError(422, "ai_connection_failed", "“Our Gemini” is disabled."),
+    });
+    renderForm({ initial: { ...emptyFormValues(), connectionId: "ai-1" } });
+    expect(
+      await screen.findByText(/The AI connection chosen earlier cannot be used right now/),
+    ).toBeInTheDocument();
+  });
+
+  it("falls back to suggestions, and says why, when the models cannot be listed", async () => {
+    routeApi({
+      "GET /tools": CATALOG,
+      [AI_STATUS]: OWN_KEY,
+      [INTEGRATIONS]: pageOf([aiConnection()]),
+      [MODELS]: apiError(422, "ai_connection_failed", "The AI provider could not be reached."),
+    });
+    const { container } = renderForm();
+    expect(await screen.findByText(/The AI provider could not be reached/)).toBeInTheDocument();
+    expect(suggestions(container)).toContain("gemini-3-flash-preview");
   });
 });

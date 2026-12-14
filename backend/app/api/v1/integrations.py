@@ -7,6 +7,7 @@ from app.api.context import OrgContext
 from app.api.deps import SessionDep, require
 from app.core.permissions import Permission
 from app.models.enums import IntegrationProvider
+from app.schemas.ai_connection import ConnectionModels
 from app.schemas.common import Page
 from app.schemas.integration import (
     CredentialSet,
@@ -14,6 +15,7 @@ from app.schemas.integration import (
     IntegrationRead,
     IntegrationUpdate,
 )
+from app.services import ai_connections as ai_connection_service
 from app.services import integrations as integration_service
 
 router = APIRouter(prefix="/organizations/{org_id}/integrations", tags=["integrations"])
@@ -82,3 +84,11 @@ async def delete_credential(
 ) -> Response:
     await integration_service.remove_credential(session, ctx, integration_id)
     return Response(status_code=204)
+
+
+@router.get("/{integration_id}/models", response_model=ConnectionModels)
+async def list_connection_models(
+    integration_id: uuid.UUID, ctx: CanView, session: SessionDep
+) -> ConnectionModels:
+    """Test an AI connection: ask its provider which models the saved key can use."""
+    return await ai_connection_service.list_models(session, ctx, integration_id)

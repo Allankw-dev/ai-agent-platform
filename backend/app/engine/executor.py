@@ -27,6 +27,7 @@ from app.core.config import get_settings
 from app.core.tracing import set_attributes, span
 from app.db.session import standalone_sessionmaker
 from app.db.tenancy import use_tenant
+from app.engine.connections import client_for_run
 from app.engine.graph import (
     EngineConfig,
     EngineDeps,
@@ -42,7 +43,7 @@ from app.engine.graph import (
 )
 from app.engine.limits import EffectiveLimits, effective_limits
 from app.engine.liveness import Heartbeat
-from app.engine.llm import LLMClient, LLMError, get_llm_client
+from app.engine.llm import LLMClient, LLMError
 from app.engine.recorder import RunRecorder, RunSuperseded
 from app.engine.recovery import Dispatch, Verdict, recover_run
 from app.models.agents import AgentVersion
@@ -289,6 +290,7 @@ async def _execute(
             max_output_tokens = version.model_params.get("max_output_tokens")
             prompt = system_prompt(version)
             provider, model = version.provider, version.model
+            uses_connection, connection_id = version.uses_connection, version.connection_id
 
         if limits.cost_budget_micro_usd is not None and model not in settings.model_prices:
             await _close(
@@ -305,7 +307,13 @@ async def _execute(
             return
 
         try:
-            client = llm or get_llm_client(provider)
+            client = llm or await client_for_run(
+                maker,
+                org_id,
+                provider,
+                uses_connection=uses_connection,
+                connection_id=connection_id,
+            )
         except LLMError as exc:
             await _close(maker, org_id, run_id, RunStatus.FAILED, attempt=attempt, error=str(exc))
             return

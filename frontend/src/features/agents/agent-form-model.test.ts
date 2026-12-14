@@ -5,12 +5,14 @@ import {
   autoChooseIntegrations,
   emptyFormValues,
   integrationIdOf,
+  resolveConnection,
   sameConfig,
   toAgentConfig,
   validateAgentForm,
   valuesFromAgent,
   type AgentFormValues,
 } from "@/features/agents/agent-form-model";
+import type { VersionRead } from "@/lib/api/types";
 import { agent, version } from "@/test/agents";
 
 const valid = (overrides: Partial<AgentFormValues> = {}): AgentFormValues => ({
@@ -119,6 +121,7 @@ describe("toAgentConfig", () => {
     );
     expect(config).toEqual({
       provider: "gemini",
+      connection_id: null,
       model: "gemini-3-flash-preview",
       system_instructions: "You help with maths.",
       objectives: null,
@@ -353,5 +356,61 @@ describe("autoChooseIntegrations", () => {
     const tools = [needs];
     expect(autoChooseIntegrations(tools, [http("a"), http("b")])).toBe(tools);
     expect(autoChooseIntegrations(tools, undefined)).toBe(tools);
+  });
+});
+
+describe("resolveConnection", () => {
+  const ours = { id: "ai-1", provider: "gemini", status: "active", has_credential: true } as const;
+  const second = { ...ours, id: "ai-2" };
+
+  it("keeps the server's key where organizations may use it", () => {
+    expect(resolveConnection(null, [ours], true)).toBeNull();
+  });
+
+  it("uses the only connection when there is no shared key", () => {
+    expect(resolveConnection(null, [ours], false)).toBe("ai-1");
+  });
+
+  it("asks when there are several", () => {
+    expect(resolveConnection(null, [ours, second], false)).toBe("");
+  });
+
+  it("lets an agent be prepared before anything is connected", () => {
+    const web = { ...ours, id: "web", provider: "http" } as const;
+    const off = { ...ours, status: "disabled" } as const;
+    const noKey = { ...ours, has_credential: false };
+    expect(resolveConnection(null, [web, off, noKey], false)).toBeNull();
+  });
+
+  it("never replaces a choice, not even a deleted one", () => {
+    expect(resolveConnection("ai-2", [ours], false)).toBe("ai-2");
+    expect(resolveConnection("", [ours], true)).toBe("");
+  });
+
+  it("changes nothing until everything has loaded", () => {
+    expect(resolveConnection(null, undefined, false)).toBeNull();
+    expect(resolveConnection(null, [ours], undefined)).toBeNull();
+  });
+});
+
+describe("the AI connection", () => {
+  it("is sent with the agent's settings", () => {
+    expect(toAgentConfig(valid({ connectionId: "ai-1" })).connection_id).toBe("ai-1");
+    expect(toAgentConfig(valid()).connection_id).toBeNull();
+  });
+
+  it("is loaded from the current version", () => {
+    const uses = (overrides: Partial<VersionRead>) =>
+      valuesFromAgent(agent({ current_version: version(1, overrides) })).connectionId;
+    expect(uses({ uses_connection: true, connection_id: "ai-1" })).toBe("ai-1");
+    expect(uses({})).toBeNull();
+    // A deleted connection must not quietly turn into this server's key.
+    expect(uses({ uses_connection: true, connection_id: null })).toBe("");
+  });
+
+  it("must be chosen when one is needed", () => {
+    expect(validateAgentForm(valid({ connectionId: "" }), "edit").connectionId).toBe(
+      "Choose an AI provider.",
+    );
   });
 });

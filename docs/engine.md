@@ -75,14 +75,36 @@ million tokens from the provider's pricing page):
 MODEL_PRICES={"gemini-3.5-flash": {"input_per_mtok": "<USD>", "output_per_mtok": "<USD>"}}
 ```
 
-A model with no price costs 0. An agent that has a `cost_budget_usd` is **refused** (the run
+A model with no price adds nothing to the dollar totals, so the run page says "Not estimated" and the
+Usage page "Not known" (or "At least $x" when only some models have a price; `unpriced_tokens` in the
+usage API says how many tokens were left out). An agent that has a `cost_budget_usd` is **refused** (the run
 fails immediately) for a model with no price, rather than silently never hitting its budget.
 
 ## Providers
 
 `app/engine/llm.py` defines the neutral message format and the `LLMClient` interface. Gemini is
-implemented (`app/engine/gemini.py`, REST over httpx). Adding a provider means writing one client
-and registering it in `get_llm_client`; the engine does not change.
+implemented (`app/engine/gemini.py`, REST over httpx). Adding a provider means writing one client,
+registering it in `provider_client` and giving it a kind in `AI_CONNECTIONS`; the engine does not
+change.
+
+### Whose key a run uses
+
+Each agent version says whose AI account it runs on:
+
+- **The organization's own** (`agent_versions.uses_connection`, `connection_id`): an integration of an
+  AI kind, whose secret is the key. `app/engine/connections.py` opens it when the run starts.
+- **The platform's** (`GEMINI_API_KEY`): only where `SHARE_PLATFORM_AI_KEY` allows it. Unset means yes
+  in development and **no in production**.
+
+A run never moves from one to the other. A connection that is disabled, deleted, without a key or
+refused by the provider makes the run fail and say so, even when the platform has a usable key.
+Deleting a connection clears only `connection_id`; `uses_connection` stays true, and a database check
+and the copy-agent code keep such a version from turning into one that uses the platform's key.
+
+`GET /organizations/{org}/integrations/{id}/models` tests a connection by listing the models its key
+can use, which generates no text. `GET /organizations/{org}/ai-status` says whether the organization
+can run agents at all. Google answers a wrong key with HTTP 400 and the reason `API_KEY_INVALID`, not
+with 401.
 
 Gemini notes:
 
@@ -120,6 +142,9 @@ A failed model call shows its reason in the run's `error` field and on the faile
 | `The model 'x' did not answer within N seconds` | The model was too slow (`LLM_TIMEOUT_SECONDS`, default 60). | Same as above. |
 | `The AI provider could not be reached` | The container cannot connect (network, proxy, VPN). | Check Docker's network access. |
 | `... rate limiting requests` | Free-tier per-minute limit (HTTP 429). | Wait a minute. |
+| `... rejected the key saved for “x”` | The provider does not accept the key of that AI connection. | Replace it in the Integrations tab and press Test. |
+| `Connect an AI provider to run agents` | The agent has no AI connection, and this server shares no key. | Connect one in the Integrations tab, then choose it in the agent. |
+| `The AI connection “x” is disabled`, `... has no key saved`, `... was deleted` | The run never falls back to another key. | Fix the connection, or choose another in the agent. |
 | `... does not know the model 'x'` | The name does not exist for your key. | Run `.\scripts\check-gemini-models.ps1`. |
 
 An overloaded or slow model is not retried when its failure already took more than 15 seconds,
@@ -172,7 +197,8 @@ provider (default `{"gemini": 4}`) and optionally `PROVIDER_CALLS_PER_MINUTE`. A
 expires by itself, so a worker that dies mid-call cannot hold it forever. A call that finds the
 provider full waits up to `PROVIDER_WAIT_SECONDS` (30; the wait counts against the run's time limit)
 and then fails with "the provider is busy"; a slot is held through the Gemini client's own retries.
-If Redis cannot be reached the call goes ahead and a warning is logged: the limiter protects the
+An organization's own AI connection is counted apart from the platform's key and from everybody
+else's. If Redis cannot be reached the call goes ahead and a warning is logged: the limiter protects the
 provider's quota, it is not a security control.
 
 ## Crash recovery and idempotency
@@ -333,7 +359,9 @@ decided any more (`409 approval_cancelled`), so nothing resumes.
 
 ## Lifecycle and failure handling
 
-- Starting a run is refused up front (503 `ai_not_configured`) if the agent's provider has no key.
+- Starting a run is refused up front if it could not reach a model: 503 `ai_not_configured` when the
+  agent has no AI connection and the platform shares no key, 409 `ai_connection_unusable` when its
+  connection is disabled, deleted or has no key.
 - If the hand-off to Celery fails, the run is marked failed and its idempotency key is freed, so
   the caller can retry (503 `queue_unavailable`).
 - `Idempotency-Key` header: the same key returns the original run (200) instead of starting

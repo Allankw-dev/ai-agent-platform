@@ -61,4 +61,5 @@ Organization pages have an **Agents** tab (`/orgs/{org}/agents`):
 
 Each version names its provider, so the engine can support several. Gemini is first. The free
 Gemini tier lets Google use prompts to improve its products, so use fake or public data only until
-you move to a paid key (`GEMINI_TIER=paid`).
+you move to a paid key (`GEMINI_TIER=paid`). A version can also name an **AI connection**
+(`connection_id`), so that it runs on the organization's own key; see `docs/engine.md`.

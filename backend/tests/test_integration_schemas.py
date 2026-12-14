@@ -113,3 +113,10 @@ def test_empty_and_oversized_secrets_are_rejected() -> None:
         CredentialSet.model_validate({"secret": "x" * (MAX_SECRET_CHARS + 1)})
     with pytest.raises(ValidationError):
         CredentialSet.model_validate({"secret": "abc", "extra": 1})
+
+
+def test_an_ai_connection_has_no_settings() -> None:
+    gemini = IntegrationProvider.GEMINI
+    assert normalize_config(gemini, {}) == {}
+    with pytest.raises(ValidationError):
+        normalize_config(gemini, {"api_key": "AIza-should-not-be-here"})

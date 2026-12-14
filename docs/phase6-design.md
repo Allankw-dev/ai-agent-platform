@@ -268,6 +268,8 @@ steps, events, approvals, usage), by hour or day:
 
 ### 6H Providers
 
+> Replaced by `docs/ai-connections-design.md`: keys belong to organizations, not to the platform.
+
 - **Anthropic** through its official SDK, and an **OpenAI-compatible** client (OpenAI, Ollama,
   vLLM, LM Studio and similar) over plain `httpx` with no extra SDK.
 - Each client translates the neutral types in `engine/llm.py` (tool calls, finish reasons, token

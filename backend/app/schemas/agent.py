@@ -79,6 +79,9 @@ class AgentConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     provider: LLMProvider = LLMProvider.GEMINI
+    # The organization's own AI connection to run with. None means the platform's key, where the
+    # platform shares it.
+    connection_id: uuid.UUID | None = None
     model: str = Field(min_length=1, max_length=100)
     system_instructions: str = Field(min_length=1, max_length=20_000)
     objectives: str | None = Field(default=None, max_length=4_000)
@@ -198,6 +201,10 @@ class VersionSummary(BaseModel):
 
 
 class VersionRead(VersionSummary):
+    # uses_connection with no connection_id means that the connection was deleted.
+    uses_connection: bool
+    connection_id: uuid.UUID | None
+    connection_name: str | None
     system_instructions: str
     objectives: str | None
     model_params: dict[str, Any]

@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     agents,
+    ai_status,
     api_keys,
     approval_settings,
     approvals,
@@ -34,6 +35,7 @@ api_router.include_router(schedules.router)
 api_router.include_router(deployment_api.router)
 api_router.include_router(run_controls.router)
 api_router.include_router(integrations.router)
+api_router.include_router(ai_status.router)
 api_router.include_router(approvals.router)
 api_router.include_router(approval_settings.router)
 api_router.include_router(tools.router)
