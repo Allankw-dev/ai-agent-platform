@@ -45,7 +45,7 @@ _AUTH_REJECTED = "Slack rejected the saved bot token. An admin should save a new
 _RATE_LIMITED = "Slack is rate limiting this app. Try again later."
 _FRIENDLY_ERRORS = {
     "channel_not_found": (
-        "Slack cannot find that channel. Check the channel id on the integration."
+        "Slack cannot find that channel. Check the channel id on the connection."
     ),
     "not_in_channel": (
         "The Slack app is not in that channel. Invite it there first "
@@ -146,7 +146,7 @@ async def post_message(integration: ResolvedIntegration, channel: str, text: str
         )
     if channel not in config.allowed_channels:
         raise ToolError(
-            f"The channel {channel} is not allowed by this integration. Allowed channels: "
+            f"The channel {channel} is not allowed by this connection. Allowed channels: "
             f"{', '.join(config.allowed_channels)}."
         )
     if not integration.secret:

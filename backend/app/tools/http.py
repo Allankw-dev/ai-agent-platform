@@ -486,7 +486,7 @@ async def _call(arguments: dict[str, Any], context: ToolContext, *, method: str)
     url = parse_https_url(arguments.get("url"))
     if url.host not in config.allowed_hosts:
         raise ToolError(
-            f"The host {url.host} is not allowed by this integration. Allowed hosts: "
+            f"The host {url.host} is not allowed by this connection. Allowed hosts: "
             f"{', '.join(config.allowed_hosts)}."
         )
     headers = build_agent_headers(
