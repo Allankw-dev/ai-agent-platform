@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, ViewTransition } from "react";
 import Link from "next/link";
 
 import { ErrorNotice } from "@/components/error-notice";
@@ -104,35 +104,37 @@ function ApprovalsList({ orgId, mayDecide }: { orgId: string; mayDecide: boolean
         <ul className="space-y-3">
           {approvals.data.items.map((approval) => (
             <li key={approval.id}>
-              <Card className="transition-colors hover:border-accent/60">
-                <CardContent className="space-y-2 p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/orgs/${orgId}/approvals/${approval.id}`}
-                      className="font-medium hover:text-accent"
-                    >
-                      {approval.tool_name ?? approval.tool_key}
-                    </Link>
-                    <ApprovalStatusBadge status={approval.status} />
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      {formatDateTime(approval.requested_at)}
-                    </span>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {approval.agent_name} · v{approval.agent_version}
-                  </p>
-                  <p className="line-clamp-2 break-words text-sm">
-                    {summarizeAction(approval.tool_key, approval.proposed_input)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {approval.status === "pending" ? (
-                      <ExpiryText approval={approval} />
-                    ) : approval.decided_by_name ? (
-                      `${approval.status === "approved" ? "Approved" : "Rejected"} by ${approval.decided_by_name}`
-                    ) : null}
-                  </p>
-                </CardContent>
-              </Card>
+              <ViewTransition name={`approval-${approval.id}`} share="glide" default="none">
+                <Card className="transition-colors hover:border-accent/60">
+                  <CardContent className="space-y-2 p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/orgs/${orgId}/approvals/${approval.id}`}
+                        className="font-medium hover:text-accent"
+                      >
+                        {approval.tool_name ?? approval.tool_key}
+                      </Link>
+                      <ApprovalStatusBadge status={approval.status} />
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        {formatDateTime(approval.requested_at)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {approval.agent_name} · v{approval.agent_version}
+                    </p>
+                    <p className="line-clamp-2 break-words text-sm">
+                      {summarizeAction(approval.tool_key, approval.proposed_input)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {approval.status === "pending" ? (
+                        <ExpiryText approval={approval} />
+                      ) : approval.decided_by_name ? (
+                        `${approval.status === "approved" ? "Approved" : "Rejected"} by ${approval.decided_by_name}`
+                      ) : null}
+                    </p>
+                  </CardContent>
+                </Card>
+              </ViewTransition>
             </li>
           ))}
         </ul>

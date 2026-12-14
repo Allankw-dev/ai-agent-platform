@@ -1,9 +1,11 @@
 "use client";
 
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { ErrorNotice } from "@/components/error-notice";
+import { GateArm, type GateState } from "@/components/gate-arm";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -47,6 +49,14 @@ function BackLink({ orgId }: { orgId: string }) {
   );
 }
 
+const GATE: Record<Approval["status"], GateState> = {
+  pending: "waiting",
+  approved: "open",
+  rejected: "shut",
+  expired: "shut",
+  cancelled: "shut",
+};
+
 function ApprovalView({
   orgId,
   approvalId,
@@ -81,7 +91,7 @@ function ApprovalView({
 
   return (
     // Room for the decision buttons, which stay at the bottom of a phone's screen.
-    <div className={cn("max-w-3xl space-y-6", waiting && mayDecide && "max-sm:pb-32")}>
+    <div className={cn("max-w-3xl space-y-6", waiting && mayDecide && "max-sm:pb-60")}>
       <BackLink orgId={orgId} />
 
       <div className="space-y-2">
@@ -100,19 +110,24 @@ function ApprovalView({
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {waiting ? "What will run if you approve" : "What was proposed"}
-          </CardTitle>
-          <CardDescription>
-            This is exactly what runs, nothing more and nothing different.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ActionPreview toolKey={data.tool_key} input={data.proposed_input} />
-        </CardContent>
-      </Card>
+      <div>
+        <ViewTransition name={`approval-${data.id}`} share="glide" default="none">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {waiting ? "What will run if you approve" : "What was proposed"}
+              </CardTitle>
+              <CardDescription>
+                This is exactly what runs, nothing more and nothing different.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ActionPreview toolKey={data.tool_key} input={data.proposed_input} />
+            </CardContent>
+          </Card>
+        </ViewTransition>
+        <GateArm state={GATE[data.status]} />
+      </div>
 
       {data.reasoning_summary && (
         <Card>

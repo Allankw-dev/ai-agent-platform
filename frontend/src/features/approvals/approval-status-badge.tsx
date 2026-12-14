@@ -3,7 +3,7 @@ import { STATUS_LABELS } from "@/features/approvals/approval-format";
 import type { ApprovalStatus } from "@/lib/api/types";
 
 const VARIANTS: Record<ApprovalStatus, NonNullable<BadgeProps["variant"]>> = {
-  pending: "accent",
+  pending: "waiting",
   approved: "success",
   rejected: "danger",
   expired: "muted",

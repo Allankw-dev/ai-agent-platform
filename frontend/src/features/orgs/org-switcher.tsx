@@ -16,7 +16,7 @@ export function OrgSwitcher() {
   return (
     <Select
       aria-label="Organization"
-      className="max-w-48"
+      className="min-w-0 max-w-48 flex-1"
       value={params.orgId ?? ""}
       onChange={(event) => {
         const value = event.target.value;

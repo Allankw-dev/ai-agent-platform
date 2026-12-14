@@ -92,6 +92,8 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - People read **Connections**; the code, the API and page addresses keep `integration` on purpose.
 - Every organization page must fit a 360 px phone: add new ones to `frontend/e2e/phone.spec.ts`.
 - No decorative UI: every control must work.
+- The look is in `docs/look.md`: colours only through the tokens in `globals.css` (both themes), amber only for
+  "waiting for a person", movement only to explain a change, and it stops for people who ask for less.
 - Commit at logical milestones with clear messages.
 
 ## Phase status

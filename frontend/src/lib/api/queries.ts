@@ -701,7 +701,14 @@ export function useApprovals(orgId: string, filters: ApprovalFilters) {
 
 export function useApproval(orgId: string, approvalId: string) {
   const enabled = useEnabled();
+  const client = useQueryClient();
   return useQuery({
+    // Opened from the list: show what the list already has at once, while the latest is fetched.
+    placeholderData: () =>
+      client
+        .getQueriesData<Partial<Page<Approval>>>({ queryKey: keys.approvals(orgId) })
+        .flatMap(([, page]) => page?.items ?? [])
+        .find((approval) => approval.id === approvalId),
     queryKey: keys.approval(orgId, approvalId),
     queryFn: () => apiFetch<Approval>(`/organizations/${orgId}/approvals/${approvalId}`),
     enabled,
