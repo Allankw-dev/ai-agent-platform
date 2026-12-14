@@ -85,7 +85,7 @@ async def list_models(
     """Ask the provider which models the connection's key can use. Generates no text."""
     integration = await integration_repo.get(session, ctx.org_id, integration_id)
     if integration is None:
-        raise ApiError(404, "integration_not_found", "Integration not found.")
+        raise ApiError(404, "integration_not_found", "Connection not found.")
     provider = next(
         (llm for llm, kind in AI_CONNECTIONS.items() if kind is integration.provider), None
     )

@@ -219,7 +219,7 @@ export function IntegrationCard({
         {mode === "remove-secret" && (
           <div className="space-y-3">
             <p className="text-sm">
-              Remove the saved secret? Agents will not be able to use this integration until a new
+              Remove the saved secret? Agents will not be able to use this connection until a new
               one is saved.
             </p>
             <ErrorNotice error={removeSecret.error} />

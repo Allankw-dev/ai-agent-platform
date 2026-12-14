@@ -132,7 +132,7 @@ be switched off. It is a real approval in the first session, not a simulation.
 | A | Connect in one request, model list, steadier default, switch model after overload | One column |
 | B | Starter agents, guided setup, Try it | None |
 | C | Activity (see `docs/activity.md`) | One column: people who leave would otherwise lose their name in the log |
-| D | Grouped menu, phone layout | None |
+| D | Grouped menu, phone layout (`frontend/src/features/orgs/org-nav.tsx`, checked by `frontend/e2e/phone.spec.ts`) | None |
 
 A comes first because B relies on connecting and choosing a model without dead ends.
 

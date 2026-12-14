@@ -116,7 +116,7 @@ async def test_editing_the_allowed_channels_applies_at_once(
         f"{workspace.base}/integrations/{integration_id}",
         json={"config": {"allowed_channels": ["C0999999999"]}},
     )
-    with pytest.raises(ToolError, match="not allowed by this integration"):
+    with pytest.raises(ToolError, match="not allowed by this connection"):
         await call(runtime_maker, workspace, integration_id)
     assert server.seen == []
 
@@ -281,7 +281,7 @@ async def test_a_channel_that_is_not_allowed_fails_after_approval_without_sendin
     await decide(workspace, approval["id"])
     await resume(workspace, runtime_maker, llm, run["id"])
     step = tool_step(await workspace.detail(run["id"]))
-    assert step["status"] == "failed" and "not allowed by this integration" in step["error"]
+    assert step["status"] == "failed" and "not allowed by this connection" in step["error"]
     assert server.seen == []
 
 

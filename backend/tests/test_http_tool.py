@@ -198,7 +198,7 @@ async def test_text_in_another_charset_is_decoded(use: Any, server: LocalHttpsSe
 async def test_a_host_outside_the_allowed_list_is_never_contacted(
     use: Any, server: LocalHttpsServer
 ) -> None:
-    with pytest.raises(ToolError, match="not allowed by this integration"):
+    with pytest.raises(ToolError, match="not allowed by this connection"):
         await use("http.get", {"url": "https://evil.example.net/steal"})
     assert server.seen == []
 
@@ -684,7 +684,7 @@ async def test_without_integration_access_the_tool_says_so() -> None:
     handler = get_handler("http.get")
     assert handler is not None
     context = ToolContext(org_id=uuid.uuid4(), agent_id=uuid.uuid4(), run_id=uuid.uuid4())
-    with pytest.raises(ToolError, match="not connected to an integration"):
+    with pytest.raises(ToolError, match="has no connection chosen"):
         await handler(get(), context)
 
 

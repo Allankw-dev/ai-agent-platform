@@ -61,33 +61,33 @@ async def _check_tool_integration(
         raise ApiError(
             422,
             "integration_required",
-            f"{tool.name} needs an integration. Choose one in the tool's settings.",
+            f"{tool.name} needs a connection. Choose one in the tool's settings.",
         )
     try:
         integration_id = uuid.UUID(str(raw))
     except ValueError:
         raise ApiError(
-            422, "invalid_tool_config", f"The integration chosen for {tool.name} is not valid."
+            422, "invalid_tool_config", f"The connection chosen for {tool.name} is not valid."
         ) from None
     integration = await integration_repo.get(session, org_id, integration_id)
     if integration is None:
         raise ApiError(
             422,
             "integration_not_found",
-            f"The integration chosen for {tool.name} does not exist in this organization.",
+            f"The connection chosen for {tool.name} does not exist in this organization.",
         )
     if integration.provider is not tool.provider:
         raise ApiError(
             422,
             "integration_wrong_type",
-            f"{tool.name} needs a {tool.provider.value if tool.provider else ''} integration, "
+            f"{tool.name} needs a {tool.provider.value if tool.provider else ''} connection, "
             f"but “{integration.name}” is a different type.",
         )
     if integration.status is not IntegrationStatus.ACTIVE:
         raise ApiError(
             422,
             "integration_disabled",
-            f"The integration “{integration.name}” is disabled. Enable it or choose another.",
+            f"The connection “{integration.name}” is disabled. Enable it or choose another.",
         )
 
 

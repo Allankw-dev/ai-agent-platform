@@ -10,14 +10,24 @@ import { TextareaField } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api-client";
 import { useDecideApproval } from "@/lib/api/queries";
 import type { Approval } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
 
 const MAX_NOTE = 500;
 
 type Decision = "approve" | "reject";
-type Props = { orgId: string; approval: Approval; mayDecide: boolean };
+type Props = {
+  orgId: string;
+  approval: Approval;
+  mayDecide: boolean;
+  /** On a phone, keep the buttons at the bottom of the screen. Only where this is the page. */
+  pinned?: boolean;
+};
+
+const PINNED =
+  "max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:border-t max-sm:border-border max-sm:bg-background max-sm:p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:[&_button]:h-11 max-sm:[&_button]:flex-1";
 
 /** Approving or rejecting one request, by the same rules wherever it is shown. */
-export function DecisionPanel({ orgId, approval: data, mayDecide }: Props) {
+export function DecisionPanel({ orgId, approval: data, mayDecide, pinned = false }: Props) {
   const decide = useDecideApproval(orgId, data.id);
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -73,7 +83,7 @@ export function DecisionPanel({ orgId, approval: data, mayDecide }: Props) {
               </Alert>
             )}
             {confirming && !data.needs_other_approver ? (
-              <div className="space-y-3">
+              <div className={cn("space-y-3", pinned && PINNED)}>
                 <p className="text-sm font-medium">Approve and run this action now?</p>
                 <div className="flex flex-wrap gap-2">
                   <Button disabled={decide.isPending} onClick={() => submit("approve")}>
@@ -89,7 +99,7 @@ export function DecisionPanel({ orgId, approval: data, mayDecide }: Props) {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <div className={cn("flex flex-wrap gap-2", pinned && PINNED)}>
                 {!data.needs_other_approver && (
                   <Button disabled={decide.isPending} onClick={() => setConfirming(true)}>
                     Approve

@@ -39,7 +39,7 @@ describe("ConnectAiBanner", () => {
     routeApi({ [AI_STATUS]: NOTHING_CONNECTED });
     renderAs(role);
     expect(await screen.findByText("Connect an AI provider to run agents.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Integrations tab" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Connections page" })).toHaveAttribute(
       "href",
       "/orgs/org-1/integrations",
     );

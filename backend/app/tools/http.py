@@ -308,7 +308,7 @@ class HttpFetcher:
         while True:
             if current.host not in allowed_hosts:
                 raise ToolError(
-                    f"The server redirected to {current.host[:80]}, which this integration "
+                    f"The server redirected to {current.host[:80]}, which this connection "
                     "does not allow."
                 )
             # The credential goes only to the host the agent first asked for.
@@ -467,7 +467,7 @@ def _raise_if_worth_retrying(result: dict[str, Any]) -> None:
 
 async def _call(arguments: dict[str, Any], context: ToolContext, *, method: str) -> dict[str, Any]:
     if context.integrations is None:
-        raise ToolError("This tool is not connected to an integration.")
+        raise ToolError("This tool has no connection chosen.")
     integration = await context.integrations.resolve(
         context.tool_config.get("integration_id"), IntegrationProvider.HTTP
     )
@@ -475,12 +475,12 @@ async def _call(arguments: dict[str, Any], context: ToolContext, *, method: str)
         config = HttpConfig.model_validate(integration.config)
     except ValidationError:
         raise ToolError(
-            "The integration's settings are invalid. An admin should review them."
+            "The connection's settings are invalid. An admin should review them."
         ) from None
     if not config.allowed_hosts:
         raise ToolError(
-            "This integration does not allow any hosts yet. An admin can list them in the "
-            "Integrations tab."
+            "This connection does not allow any hosts yet. An admin can list them on the "
+            "Connections page."
         )
 
     url = parse_https_url(arguments.get("url"))

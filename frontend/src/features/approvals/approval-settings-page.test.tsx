@@ -93,7 +93,7 @@ describe("ApprovalSettingsPage", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
-  it("turns alerts on for a channel of a Slack integration", async () => {
+  it("turns alerts on for a channel of a Slack connection", async () => {
     serve(off);
     render();
     const user = userEvent.setup();
@@ -120,7 +120,7 @@ describe("ApprovalSettingsPage", () => {
     expect(saved()).toEqual({ require_separate_approver: true, slack: null });
   });
 
-  it("offers only Slack integrations that can post, and says what to do when there are none", async () => {
+  it("offers only Slack connections that can post, and says what to do when there are none", async () => {
     serve(off, [
       integration({ id: "a", name: "Web", provider: "http", config: {} }),
       integration({ id: "b", name: "No token", has_credential: false }),
@@ -129,13 +129,13 @@ describe("ApprovalSettingsPage", () => {
     render();
     const select = await screen.findByLabelText(CHANNEL_FIELD);
     expect(select.querySelectorAll("option")).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Integrations" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Connections" })).toHaveAttribute(
       "href",
       "/orgs/org-1/integrations",
     );
   });
 
-  it("keeps showing the saved channel when its integration can no longer post", async () => {
+  it("keeps showing the saved channel when its connection can no longer post", async () => {
     serve(on, [integration({ status: "disabled" })]);
     render();
     expect(await screen.findByLabelText(CHANNEL_FIELD)).toHaveDisplayValue(

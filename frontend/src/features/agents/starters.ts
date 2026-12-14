@@ -119,7 +119,7 @@ export const STARTERS: Starter[] = [
     asks: "Posting the report to Slack.",
     question: {
       label: "Which pages, and what should be on them?",
-      hint: "Full addresses starting with https://. Their host names must be allowed in the integration.",
+      hint: "Full addresses starting with https://. Their host names must be allowed in the connection.",
       example: "https://www.example.com/ should show the opening hours and a phone number.",
       heading: "Pages to check",
       required: true,
@@ -143,7 +143,7 @@ ${UNTRUSTED}
     asks: "Posting the summary to Slack.",
     question: {
       label: "Where are the figures, and which ones matter?",
-      hint: "The full address starting with https://. Its host name must be allowed in the integration.",
+      hint: "The full address starting with https://. Its host name must be allowed in the connection.",
       example:
         "https://api.example.com/orders/today gives the orders. Report the number and the total.",
       heading: "Where the figures are",

@@ -19,9 +19,9 @@ export function ConnectAiBanner({ orgId, role }: { orgId: string; role: OrgRole 
       <strong className="font-medium">Connect an AI provider to run agents.</strong>{" "}
       {canManageIntegrations(role) ? (
         <>
-          Add your own key in the{" "}
+          Add your own key on the{" "}
           <Link href={`/orgs/${orgId}/integrations`} className="underline underline-offset-2">
-            Integrations tab
+            Connections page
           </Link>
           .
         </>

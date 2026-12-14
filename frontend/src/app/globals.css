@@ -46,6 +46,14 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Names and addresses are typed by people and can be one long word: break them rather than make the
+   page scroll sideways. "anywhere" (not "break-word") also lets flex and grid columns shrink. */
+@layer base {
+  :where(h1, h2, h3, p, dd, li, label, main a) {
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

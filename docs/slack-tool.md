@@ -10,7 +10,7 @@ message is posted only after they approve.
 
 ## Setting it up
 
-1. **Integrations tab:** add a *Slack* integration. List the allowed channels, one Slack channel id
+1. **Connections** page:** add a *Slack* integration. List the allowed channels, one Slack channel id
    per line (like `C0123456789`; ids, not names), and save the bot token (`xoxb-...`).
 2. **Agent form:** tick *Send Slack message* and choose the integration (chosen for you if only one
    fits). The approval switch is locked on.

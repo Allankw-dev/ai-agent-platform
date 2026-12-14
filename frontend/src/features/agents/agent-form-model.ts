@@ -313,7 +313,7 @@ export function validateAgentForm(
   }
 
   if (values.tools.some((tool) => tool.provider && !integrationIdOf(tool))) {
-    errors.tools = "Choose an integration for each tool that needs one.";
+    errors.tools = "Choose a connection for each tool that needs one.";
   }
 
   if (mode === "edit" && values.changeNote.trim().length > 500) {

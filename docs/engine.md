@@ -163,8 +163,8 @@ A failed model call shows its reason in the run's `error` field and on the faile
 | `The model 'x' did not answer within N seconds` | The model was too slow (`LLM_TIMEOUT_SECONDS`, default 60). | Same as above. |
 | `The AI provider could not be reached` | The container cannot connect (network, proxy, VPN). | Check Docker's network access. |
 | `... rate limiting requests` | Free-tier per-minute limit (HTTP 429). | Wait a minute. |
-| `... rejected the key saved for “x”` | The provider does not accept the key of that AI connection. | Replace it in the Integrations tab and press Test. |
-| `Connect an AI provider to run agents` | The agent has no AI connection, and this server shares no key. | Connect one in the Integrations tab, then choose it in the agent. |
+| `... rejected the key saved for “x”` | The provider does not accept the key of that AI connection. | Replace it in the **Connections** page and press Test. |
+| `Connect an AI provider to run agents` | The agent has no AI connection, and this server shares no key. | Connect one in the **Connections** page, then choose it in the agent. |
 | `The AI connection “x” is disabled`, `... has no key saved`, `... was deleted` | The run never falls back to another key. | Fix the connection, or choose another in the agent. |
 | `... does not know the model 'x'` | The name does not exist for your key. | Run `.\scripts\check-gemini-models.ps1`. |
 
