@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { ErrorNotice } from "@/components/error-notice";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -49,7 +49,17 @@ function ApprovalsList({ orgId, mayDecide }: { orgId: string; mayDecide: boolean
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Approvals</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Approvals</h2>
+          {mayDecide && (
+            <Link
+              href={`/orgs/${orgId}/approvals/settings`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Approval settings
+            </Link>
+          )}
+        </div>
         <p className="text-sm text-muted-foreground">
           Actions your agents want to take that need a person to say yes first. Nothing runs until
           it is approved.

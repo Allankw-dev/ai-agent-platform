@@ -40,6 +40,9 @@ class Organization(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
 
+    # When on, the person who started a run may not approve its actions (Phase 6D).
+    require_separate_approver: Mapped[bool] = mapped_column(server_default=text("false"))
+
     __table_args__ = (CheckConstraint("slug ~ '^[a-z0-9][a-z0-9-]*$'", name="slug_format"),)
 
 

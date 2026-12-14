@@ -21,6 +21,7 @@ from app.api.context import OrgContext, Principal, actor_user_id
 from app.core.errors import ApiError
 from app.db.tenancy import use_tenant
 from app.models.enums import ApprovalStatus, RunStatus
+from app.repositories import approval_settings as settings_repo
 from app.repositories import approvals as approval_repo
 from app.repositories import runs as run_repo
 from app.repositories.approvals import ApprovalRow
@@ -54,7 +55,21 @@ def seconds_left(row: ApprovalRow, now: datetime | None = None) -> int | None:
     return max(0, int((approval.expires_at - (now or datetime.now(UTC))).total_seconds()))
 
 
-def read(row: ApprovalRow) -> ApprovalRead:
+async def _must_be_someone_else(
+    session: AsyncSession, ctx: OrgContext, rows: list[ApprovalRow]
+) -> set[uuid.UUID]:
+    """The approvals among `rows` that this person may not approve, having started the run."""
+    own = {
+        row.approval.id
+        for row in rows
+        if row.approval.status is ApprovalStatus.PENDING and row.run_started_by_id == ctx.user.id
+    }
+    if own and await settings_repo.separate_approver_required(session, ctx.org_id):
+        return own
+    return set()
+
+
+def read(row: ApprovalRow, *, needs_other_approver: bool = False) -> ApprovalRead:
     approval = row.approval
     return ApprovalRead(
         id=approval.id,
@@ -75,6 +90,7 @@ def read(row: ApprovalRow) -> ApprovalRead:
         decided_by_name=row.decided_by_name,
         decided_at=approval.decided_at,
         decision_note=approval.decision_note,
+        needs_other_approver=needs_other_approver,
     )
 
 
@@ -141,7 +157,8 @@ async def list_approvals(
     rows, total = await approval_repo.list_rows(
         session, ctx.org_id, status=status, run_id=run_id, limit=limit, offset=offset
     )
-    return [read(row) for row in rows], total
+    blocked = await _must_be_someone_else(session, ctx, rows)
+    return [read(row, needs_other_approver=row.approval.id in blocked) for row in rows], total
 
 
 async def get_approval(
@@ -151,7 +168,8 @@ async def get_approval(
     row = await approval_repo.get_row(session, ctx.org_id, approval_id)
     if row is None:
         raise ApiError(404, "approval_not_found", "Approval not found.")
-    return read(row)
+    blocked = await _must_be_someone_else(session, ctx, [row])
+    return read(row, needs_other_approver=bool(blocked))
 
 
 def _conflict(row: ApprovalRow, run_status: RunStatus | None) -> ApiError:
@@ -200,6 +218,14 @@ async def decide(
     before = await approval_repo.get_row(session, ctx.org_id, approval_id)
     if before is None:
         raise ApiError(404, "approval_not_found", "Approval not found.")
+    # Rejecting your own run's action is always allowed: it can only prevent something.
+    if decision is ApprovalStatus.APPROVED and await _must_be_someone_else(session, ctx, [before]):
+        raise ApiError(
+            403,
+            "separate_approver_required",
+            "You started this run, and this organization requires a different person to approve "
+            "its actions. Ask another owner or admin.",
+        )
 
     decided = await approval_repo.decide(
         session, ctx.org_id, approval_id, status=decision, user_id=ctx.user.id, note=note

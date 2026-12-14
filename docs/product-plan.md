@@ -1,8 +1,8 @@
 # Product plan: open, trusted, and able to earn
 
-Status: **proposed, waiting for approval** (2026-12-14). Nothing here is built unless it says so.
-Once approved, `docs/MASTER_BUILD_INSTRUCTION.md` section 4 is reordered to match, and each step
-still gets its own short design note and pull request.
+Status: **approved** (2026-12-14). Nothing here is built unless it says so. The build order below
+comes before the one in `docs/MASTER_BUILD_INSTRUCTION.md`, whose engineering and security rules all
+still apply. Each step gets its own pull request.
 
 ## Why
 

@@ -177,7 +177,13 @@ function ApprovalView({
               hint={`${note.length} of ${MAX_NOTE} characters`}
               onChange={(event) => setNote(event.target.value)}
             />
-            {confirming ? (
+            {data.needs_other_approver && (
+              <Alert variant="info">
+                You started this run, and this organization requires a different person to approve
+                its actions. Ask another owner or admin, or reject it yourself.
+              </Alert>
+            )}
+            {confirming && !data.needs_other_approver ? (
               <div className="space-y-3">
                 <p className="text-sm font-medium">Approve and run this action now?</p>
                 <div className="flex flex-wrap gap-2">
@@ -195,9 +201,11 @@ function ApprovalView({
               </div>
             ) : (
               <div className="flex flex-wrap gap-2">
-                <Button disabled={decide.isPending} onClick={() => setConfirming(true)}>
-                  Approve
-                </Button>
+                {!data.needs_other_approver && (
+                  <Button disabled={decide.isPending} onClick={() => setConfirming(true)}>
+                    Approve
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   disabled={decide.isPending}

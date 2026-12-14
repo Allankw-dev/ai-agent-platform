@@ -18,6 +18,7 @@ erDiagram
     tools ||--o{ agent_tools : "granted via"
     organizations ||--o{ integrations : "connects"
     integrations ||--o{ credentials : "secured by"
+    integrations ||--o| approval_alerts : "posts"
     agents ||--o{ deployments : "published as"
     deployments ||--o{ deployment_releases : "released as"
     agent_versions ||--o{ deployment_releases : "pinned by"
@@ -43,7 +44,7 @@ erDiagram
     users ||--o{ audit_logs : "acts"
 
     users { uuid id PK; string email UK; bool is_super_admin }
-    organizations { uuid id PK; string name; string slug UK; timestamptz runs_stopped_at; uuid runs_stopped_by_id FK }
+    organizations { uuid id PK; string name; string slug UK; timestamptz runs_stopped_at; uuid runs_stopped_by_id FK; bool require_separate_approver }
     organization_members { uuid id PK; uuid org_id FK; uuid user_id FK; string role }
     organization_invitations { uuid id PK; uuid org_id FK; string email; string role; string token_hash UK; timestamp expires_at; timestamp accepted_at; timestamp revoked_at }
     agents { uuid id PK; uuid org_id FK; string name; string status; uuid current_version_id FK; timestamp deleted_at }
@@ -51,6 +52,7 @@ erDiagram
     tools { uuid id PK; string key UK; jsonb input_schema; string provider; bool is_sensitive }
     agent_tools { uuid id PK; uuid agent_version_id FK; uuid tool_id FK; bool requires_approval }
     integrations { uuid id PK; uuid org_id FK; string provider; string name }
+    approval_alerts { uuid id PK; uuid integration_id FK; string channel; timestamptz last_attempt_at; string last_error }
     credentials { uuid id PK; uuid integration_id FK "UK"; bytes encrypted_payload; int key_version; uuid set_by_id FK }
     org_limits { uuid id PK; uuid org_id FK; int max_concurrent_runs; int daily_token_quota; numeric daily_cost_quota_usd }
     agent_runs { uuid id PK; uuid agent_id FK; uuid agent_version_id FK; string status; string idempotency_key; numeric cost_usd; int reserved_tokens; numeric reserved_cost_usd; int event_seq; int attempt; timestamptz heartbeat_at; jsonb checkpoint; timestamptz last_resumed_at }

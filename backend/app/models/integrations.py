@@ -41,6 +41,27 @@ class Integration(UUIDPrimaryKeyMixin, TimestampMixin, TenantMixin, Base):
     )
 
 
+class ApprovalAlert(UUIDPrimaryKeyMixin, TimestampMixin, TenantMixin, Base):
+    """Where an organization is told that a run waits for a decision. No row means alerts are off.
+
+    Deleting the integration deletes this with it, which turns the alerts off.
+    """
+
+    __tablename__ = "approval_alerts"
+
+    integration_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    channel: Mapped[str] = mapped_column(String(21))
+    # What happened to the latest alert, so an admin can see when they stop arriving. The error is
+    # one of the Slack tool's own safe messages, never Slack's raw answer.
+    last_attempt_at: Mapped[datetime | None] = nullable_timestamp()
+    last_error: Mapped[str | None] = mapped_column(String(500))
+
+    __table_args__ = (
+        tenant_fk("integration_id", "integrations", ondelete="CASCADE"),
+        UniqueConstraint("org_id", name="uq_approval_alerts_org_id"),
+    )
+
+
 class Credential(UUIDPrimaryKeyMixin, TimestampMixin, TenantMixin, Base):
     """Encrypted secret for an integration. The API must never return this payload."""
 

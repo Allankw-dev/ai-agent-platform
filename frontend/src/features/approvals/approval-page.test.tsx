@@ -70,6 +70,14 @@ describe("who can open it", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
+  it("lets the person who started the run reject but not approve, when someone else must", async () => {
+    serve(approval({ needs_other_approver: true }));
+    render("owner");
+    expect(await screen.findByText(/You started this run/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+  });
+
   it("shows a developer the request but no way to decide", async () => {
     serve();
     render("developer");

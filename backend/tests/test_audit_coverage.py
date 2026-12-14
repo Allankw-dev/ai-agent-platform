@@ -31,6 +31,10 @@ EXEMPT_FUNCTIONS = {
         "creates the person's own account on first sign-in; there is no organization yet for "
         "an organization audit log to belong to"
     ),
+    ("app.services.approval_alerts", "send"): (
+        "only notes when the last alert was tried and why it failed, which is not a person's "
+        "action; changing the settings and sending a test are audited in approval_settings"
+    ),
 }
 
 

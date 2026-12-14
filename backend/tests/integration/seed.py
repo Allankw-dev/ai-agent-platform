@@ -14,6 +14,7 @@ TENANT_TABLES = (
     "agent_tools",
     "integrations",
     "credentials",
+    "approval_alerts",
     "agent_runs",
     "run_steps",
     "run_events",
@@ -90,6 +91,13 @@ def seed_org(conn: Connection, slug: str, tool: uuid.UUID) -> OrgData:
         text(
             "INSERT INTO credentials (org_id, integration_id, kind, encrypted_payload) "
             "VALUES (:o, :i, 'api_key', decode('00', 'hex'))"
+        ),
+        {"o": org, "i": integration},
+    )
+    conn.execute(
+        text(
+            "INSERT INTO approval_alerts (org_id, integration_id, channel) "
+            "VALUES (:o, :i, 'C0123456789')"
         ),
         {"o": org, "i": integration},
     )

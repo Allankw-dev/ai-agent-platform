@@ -15,6 +15,8 @@ import type {
   ApiKeyCreated,
   ApiKeyInput,
   Approval,
+  ApprovalSettings,
+  ApprovalSettingsInput,
   Deployment,
   DeploymentInput,
   DeploymentStatus,
@@ -96,6 +98,7 @@ export const keys = {
   usage: (orgId: string) => ["usage", orgId] as const,
   usageDays: (orgId: string, days: number) => ["usage", orgId, days] as const,
   approvals: (orgId: string) => ["approvals", orgId] as const,
+  approvalSettings: (orgId: string) => ["approval-settings", orgId] as const,
   approvalList: (orgId: string, filters: ApprovalFilters) =>
     ["approvals", orgId, "list", filters] as const,
   approval: (orgId: string, approvalId: string) => ["approvals", orgId, "one", approvalId] as const,
@@ -675,6 +678,44 @@ export function useDecideApproval(orgId: string, approvalId: string) {
       }),
     onSuccess: refresh,
     onError: refresh,
+  });
+}
+
+/** Only call this for people who may view approvals (the API refuses members). */
+export function useApprovalSettings(orgId: string) {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.approvalSettings(orgId),
+    queryFn: () => apiFetch<ApprovalSettings>(`/organizations/${orgId}/approval-settings`),
+    enabled,
+  });
+}
+
+export function useSaveApprovalSettings(orgId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ApprovalSettingsInput) =>
+      apiFetch<ApprovalSettings>(`/organizations/${orgId}/approval-settings`, {
+        method: "PUT",
+        body: input,
+      }),
+    onSuccess: (result) => {
+      client.setQueryData<ApprovalSettings>(keys.approvalSettings(orgId), result);
+      // Whether the reader may approve a waiting request can change with the settings.
+      return client.invalidateQueries({ queryKey: keys.approvals(orgId) });
+    },
+  });
+}
+
+/** Posts a test message to the saved channel. A failure is also remembered by the server. */
+export function useTestApprovalAlert(orgId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<ApprovalSettings>(`/organizations/${orgId}/approval-settings/test`, {
+        method: "POST",
+      }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.approvalSettings(orgId) }),
   });
 }
 

@@ -3,7 +3,8 @@
 Status: **proposed**; being built one step at a time, each as its own pull request. The decisions in
 section 8 were taken as recommended ("go on"). **6A (deployments)**, **6B (API keys)**, **6C (schedules)** and the
 **webhooks part of 6D** are built, see `docs/deployments.md`, `docs/api-keys.md`, `docs/schedules.md` and
-`docs/webhooks.md`; per-tool retries, approval notifications and the rest are not started.
+`docs/webhooks.md`; approval alerts and the separate approver are built too (see
+`docs/approvals.md`, "Approval settings"); per-tool retries and the rest are not started.
 
 Phase 5 is complete in code (5E awaits your acceptance). `CLAUDE.md` says a phase starts only after
 the previous one is tested, so building starts once 5D and 5E are merged and green on your side.

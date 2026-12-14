@@ -58,3 +58,5 @@ class ApprovalRead(BaseModel):
     decided_by_name: str | None
     decided_at: datetime | None
     decision_note: str | None
+    # True when the organization requires a different approver and the reader started this run.
+    needs_other_approver: bool
