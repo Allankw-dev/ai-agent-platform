@@ -363,6 +363,34 @@ async def test_an_expired_approval_releases_the_reservation(
     assert (await workspace.start_run(agent)).status_code == 201
 
 
+async def test_an_expired_approval_nobody_looked_at_does_not_block_a_new_run(
+    workspace: Workspace, runtime_maker: Maker
+) -> None:
+    """Runs started by a schedule or a webhook may have nobody opening a page for days."""
+    agent = await _one_slot(workspace)
+    run_id = await workspace.new_run(agent)
+    await finish(workspace, runtime_maker, run_id, one_sum())
+    workspace.api.execute(
+        "UPDATE approvals SET expires_at = now() - interval '2 days' WHERE run_id = :r", r=run_id
+    )
+    started = await workspace.start_run(agent)  # nothing was read in between
+    assert started.status_code == 201, started.text
+    assert (await workspace.detail(run_id))["status"] == "failed"
+
+
+async def test_usage_does_not_count_a_reservation_whose_approval_expired(
+    workspace: Workspace, runtime_maker: Maker
+) -> None:
+    run_id = await workspace.new_run(await _one_slot(workspace))
+    await finish(workspace, runtime_maker, run_id, one_sum())
+    url = f"{workspace.base}/usage"
+    assert (await workspace.api.get(OWNER, url)).json()["today"]["reserved_tokens"] > 0
+    workspace.api.execute(
+        "UPDATE approvals SET expires_at = now() - interval '2 days' WHERE run_id = :r", r=run_id
+    )
+    assert (await workspace.api.get(OWNER, url)).json()["today"]["reserved_tokens"] == 0
+
+
 # ---------- daily cost quota ----------
 
 

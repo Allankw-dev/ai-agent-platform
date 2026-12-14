@@ -344,4 +344,4 @@ decided any more (`409 approval_cancelled`), so nothing resumes.
 ## Not yet
 
 - Conversation memory: `memory_config` is stored on versions but runs are single-turn.
-- Streaming of the model's text as it is written, retries of failed runs, schedules and webhooks.
+- Streaming of the model's text as it is written, retries of failed runs.

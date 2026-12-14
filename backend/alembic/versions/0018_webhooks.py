@@ -124,9 +124,7 @@ def upgrade() -> None:
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_webhook_events")),
-        sa.UniqueConstraint(
-            "webhook_id", "event_id", name="uq_webhook_events_webhook_id_event_id"
-        ),
+        sa.UniqueConstraint("webhook_id", "event_id", name="uq_webhook_events_webhook_id_event_id"),
     )
     op.create_index(op.f("ix_webhook_events_org_id"), "webhook_events", ["org_id"], unique=False)
     op.create_index(

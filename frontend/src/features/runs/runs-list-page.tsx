@@ -20,6 +20,7 @@ const STATUS_OPTIONS: { value: RunStatus | ""; label: string }[] = [
   { value: "", label: "All statuses" },
   { value: "queued", label: "Queued" },
   { value: "running", label: "Running" },
+  { value: "awaiting_approval", label: "Waiting for approval" },
   { value: "succeeded", label: "Succeeded" },
   { value: "failed", label: "Failed" },
   { value: "cancelled", label: "Cancelled" },

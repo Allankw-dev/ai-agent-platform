@@ -1,5 +1,6 @@
 """Organizations, members and roles through the real API, as the restricted database role."""
 
+import asyncio
 from dataclasses import dataclass
 from typing import Any
 
@@ -252,6 +253,33 @@ async def test_ownership_can_be_transferred_but_the_last_owner_is_protected(acme
     # ADMIN is now the only owner and cannot leave or be removed.
     leave = await acme.api.delete(ADMIN, f"{acme.base}/members/{acme.uid(ADMIN)}")
     assert leave.status_code == 409 and _code(leave) == "last_owner"
+
+
+@pytest.mark.parametrize("how", ["leave", "demote"])
+async def test_two_owners_acting_at_once_cannot_leave_an_organization_without_one(
+    api: Api, how: str
+) -> None:
+    for attempt in range(6):  # a race: one try could pass by luck
+        org = await api.create_org(OWNER, f"Race {attempt}")
+        await api.add_member(org["id"], ADMIN, "owner")
+        base = f"/api/v1/organizations/{org['id']}/members"
+        if how == "leave":
+            calls = [api.delete(who, f"{base}/{api.user_id(who)}") for who in (OWNER, ADMIN)]
+        else:
+            calls = [
+                api.patch(who, f"{base}/{api.user_id(other)}", json={"role": "member"})
+                for who, other in ((OWNER, ADMIN), (ADMIN, OWNER))
+            ]
+        await asyncio.gather(*calls)
+        with api.owner.connect() as conn:
+            owners = conn.execute(
+                text(
+                    "SELECT count(*) FROM organization_members "
+                    "WHERE org_id = :org AND role = 'owner'"
+                ),
+                {"org": org["id"]},
+            ).scalar_one()
+        assert owners == 1
 
 
 async def test_an_owner_can_remove_another_owner_until_one_remains(acme: Acme) -> None:

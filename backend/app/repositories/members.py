@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.enums import OrgRole
@@ -38,6 +38,17 @@ async def list_with_users(
         base.order_by(OrganizationMember.created_at, User.email).limit(limit).offset(offset)
     )
     return [(member, user) for member, user in rows.all()], int(total or 0)
+
+
+async def lock_org_members(session: AsyncSession, org_id: uuid.UUID) -> None:
+    """Serialize changes that could remove an owner, until the transaction ends.
+
+    Without it two owners leaving at once would each see the other, and both would go.
+    """
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"org-members:{org_id}"},
+    )
 
 
 async def count_owners(session: AsyncSession, org_id: uuid.UUID) -> int:

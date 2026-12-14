@@ -24,7 +24,7 @@ const features: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Plug,
     title: "Controlled tools",
-    body: "Agents only get the tools you grant: HTTP APIs, Slack, GitHub and Gmail. Every call is validated before it runs.",
+    body: "Agents only get the tools you grant: HTTP APIs, Slack and built-in utilities. Every call is validated before it runs.",
   },
   {
     icon: UserCheck,
@@ -34,7 +34,7 @@ const features: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Activity,
     title: "Full execution history",
-    body: "Inspect each step, tool call, error and duration of every run, and retry the ones that failed.",
+    body: "Inspect each step, tool call, error and duration of every run, live while it happens.",
   },
   {
     icon: Layers,
@@ -50,7 +50,10 @@ const features: { icon: LucideIcon; title: string; body: string }[] = [
 
 const steps = [
   { title: "Define an agent", body: "Give it instructions, a model and a set of allowed tools." },
-  { title: "Run a task", body: "Start it manually or from the playground." },
+  {
+    title: "Run a task",
+    body: "Start it by hand, through the API, on a schedule or from a webhook.",
+  },
   {
     title: "The agent works in a loop",
     body: "The model asks to use a tool; the platform validates the request, checks permissions and runs it.",
