@@ -53,7 +53,7 @@ describe("AgentCreatePage", () => {
         config: {
           provider: "gemini",
           connection_id: null,
-          model: "gemini-3-flash-preview",
+          model: "gemini-3.5-flash-lite",
           system_instructions: "You help with maths.",
           objectives: null,
           model_params: { max_output_tokens: null },

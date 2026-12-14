@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_MODEL,
+  MODEL_SUGGESTIONS,
   autoChooseIntegrations,
   emptyFormValues,
   integrationIdOf,
@@ -435,9 +436,19 @@ describe("the provider and its models", () => {
 
   it("never carries a model over to a provider that does not have it", () => {
     const values = valid({ provider: "gemini", model: "gemini-x" });
-    expect(modelFor(values, "gemini")).toBe("gemini-x");
-    expect(modelFor(values, "groq")).toBe("");
-    expect(modelFor(valid({ provider: "groq", model: "llama" }), "gemini")).toBe(DEFAULT_MODEL);
+    const offered = [
+      { id: "m-1", name: "M 1", recommended: false, preview: false },
+      { id: "m-2", name: "M 2", recommended: true, preview: false },
+    ];
+    expect(modelFor(values, "gemini", offered, true)).toBe("gemini-x");
+    expect(modelFor(values, "groq", offered, true)).toBe("m-2");
+    expect(modelFor(values, "groq", offered.slice(0, 1), true)).toBe("");
+  });
+
+  it("starts on the first recommended model until somebody chooses one", () => {
+    const values = valid({ provider: "gemini", model: "gemini-x" });
+    expect(modelFor(values, "gemini", MODEL_SUGGESTIONS, false)).toBe(DEFAULT_MODEL);
+    expect(MODEL_SUGGESTIONS.every((model) => model.recommended && !model.preview)).toBe(true);
   });
 
   it("is sent to the API and read back", () => {

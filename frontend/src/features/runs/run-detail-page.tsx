@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
@@ -9,8 +10,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { useCurrentOrg } from "@/features/orgs/org-context";
+import { ConfirmRepeat } from "@/features/runs/confirm-repeat";
 import { RunStatusBadge } from "@/features/runs/run-status-badge";
 import { StepTimeline } from "@/features/runs/step-timeline";
+import { SwitchModel } from "@/features/runs/switch-model";
 import { ApiError } from "@/lib/api-client";
 import { isActiveRun, useCancelRun, useRun, useStartRun } from "@/lib/api/queries";
 import type { RunDetail } from "@/lib/api/types";
@@ -22,7 +25,12 @@ import {
   newIdempotencyKey,
   secondsSince,
 } from "@/lib/format";
-import { canDecideApprovals, canRunAgents, canViewApprovals } from "@/lib/permissions";
+import {
+  canDecideApprovals,
+  canManageAgents,
+  canRunAgents,
+  canViewApprovals,
+} from "@/lib/permissions";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -88,6 +96,7 @@ export function RunDetailPage() {
   const cancel = useCancelRun(org.id, runId);
   const again = useStartRun(org.id, run.data?.agent_id ?? "");
   const mayRun = canRunAgents(org.role);
+  const [confirming, setConfirming] = useState(false);
 
   if (run.isPending && !run.error) return <Spinner label="Loading run" />;
 
@@ -113,6 +122,23 @@ export function RunDetailPage() {
   const tokens = data.input_tokens + data.output_tokens;
   const duration = formatDuration(data.started_at, data.finished_at);
   const message = data.input.message ?? "";
+
+  function runAgain() {
+    again.mutate(
+      { message, idempotencyKey: newIdempotencyKey() },
+      {
+        onSuccess: (next) => router.push(`/orgs/${org.id}/runs/${next.id}`),
+        onError: () => setConfirming(false),
+      },
+    );
+  }
+  // A deployment's runs keep the version it pins, so there is no model to switch.
+  const maySwitchModel =
+    data.error_code === "model_overloaded" &&
+    data.deployment_id === null &&
+    message !== "" &&
+    mayRun &&
+    canManageAgents(org.role);
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -145,18 +171,11 @@ export function RunDetailPage() {
                 {cancel.isPending ? "Cancelling…" : "Cancel run"}
               </Button>
             )}
-            {!active && message && (
+            {!active && message && !confirming && (
               <Button
                 variant="outline"
                 disabled={again.isPending}
-                onClick={() =>
-                  again.mutate(
-                    { message, idempotencyKey: newIdempotencyKey() },
-                    {
-                      onSuccess: (next) => router.push(`/orgs/${org.id}/runs/${next.id}`),
-                    },
-                  )
-                }
+                onClick={() => (data.may_have_acted ? setConfirming(true) : runAgain())}
               >
                 {again.isPending ? "Starting…" : "Run again"}
               </Button>
@@ -166,6 +185,14 @@ export function RunDetailPage() {
       </div>
 
       <ErrorNotice error={cancel.error ?? again.error} />
+      {confirming && (
+        <ConfirmRepeat
+          action="Run again anyway"
+          pending={again.isPending}
+          onConfirm={runAgain}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
 
       {data.status === "awaiting_approval" && (
         <Alert variant="info">
@@ -207,6 +234,8 @@ export function RunDetailPage() {
           <Outcome run={data} />
         </CardContent>
       </Card>
+
+      {maySwitchModel && <SwitchModel orgId={org.id} run={data} />}
 
       <Card>
         <CardHeader>

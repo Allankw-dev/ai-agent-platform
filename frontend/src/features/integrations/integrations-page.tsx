@@ -15,6 +15,7 @@ import {
   type IntegrationFormValues,
 } from "@/features/integrations/integration-form-model";
 import { useCurrentOrg } from "@/features/orgs/org-context";
+import { ApiError } from "@/lib/api-client";
 import { useCreateIntegration, useIntegrations, useSaveSecret } from "@/lib/api/queries";
 import { canManageIntegrations, canViewIntegrations } from "@/lib/permissions";
 
@@ -55,39 +56,39 @@ const SECTIONS: Record<Kind, { title: string; about: string; add: string; empty:
 function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: boolean }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [adding, setAdding] = useState<Kind | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const integrations = useIntegrations(orgId, limit);
   const create = useCreateIntegration(orgId);
   const saveSecret = useSaveSecret(orgId);
   const items = integrations.data?.items;
 
   function add(values: IntegrationFormValues) {
+    const secret = values.secret.trim();
+    saveSecret.reset();
     create.mutate(
-      { provider: values.provider, name: values.name, config: toConfig(values) },
       {
-        onSuccess: (created) => {
-          const secret = values.secret.trim();
-          if (!secret) {
-            setAdding(null);
-            return;
-          }
-          saveSecret.mutate(
-            { integrationId: created.id, secret },
-            {
-              onSuccess: () => setAdding(null),
-              onError: (error) => {
-                // The integration exists; only its secret failed to save.
-                setAdding(null);
-                setNotice(
-                  `“${created.name}” was added, but its secret was not saved: ${error.message} Add the secret from the list below.`,
-                );
-              },
-            },
-          );
-        },
+        provider: values.provider,
+        name: values.name,
+        config: toConfig(values),
+        ...(secret ? { secret } : {}),
       },
+      { onSuccess: () => setAdding(null) },
     );
   }
+
+  const nameTaken =
+    create.error instanceof ApiError && create.error.code === "integration_name_taken";
+  // A connection that was left without its key can simply be given this one. A service by address is
+  // left out, because the address that was typed may not be the one that is saved.
+  const unfinished = nameTaken
+    ? items?.find(
+        (item) =>
+          item.provider === create.variables?.provider &&
+          item.name === create.variables.name &&
+          isAiProvider(item.provider) &&
+          item.provider !== "custom_ai" &&
+          !item.has_credential,
+      )
+    : undefined;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -104,7 +105,6 @@ function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: bool
           Only owners and admins can add or change integrations and their secrets.
         </Alert>
       )}
-      {notice && <Alert variant="error">{notice}</Alert>}
       <ErrorNotice error={integrations.error} />
       {integrations.isPending && !integrations.error && <Spinner label="Loading integrations" />}
 
@@ -123,7 +123,7 @@ function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: bool
                   variant={kind === "ai" ? "default" : "outline"}
                   onClick={() => {
                     create.reset();
-                    setNotice(null);
+                    saveSecret.reset();
                     setAdding(kind);
                   }}
                 >
@@ -139,7 +139,14 @@ function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: bool
                     mode="create"
                     kind={kind}
                     pending={create.isPending || saveSecret.isPending}
-                    error={create.error}
+                    error={saveSecret.error ?? create.error}
+                    unfinished={unfinished}
+                    onFinish={(integrationId, secret) =>
+                      saveSecret.mutate(
+                        { integrationId, secret },
+                        { onSuccess: () => setAdding(null) },
+                      )
+                    }
                     onCancel={() => setAdding(null)}
                     onSubmit={add}
                   />

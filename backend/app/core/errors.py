@@ -52,12 +52,10 @@ def _without_input(errors: list[Any]) -> list[Any]:
     return [{key: value for key, value in error.items() if key != "input"} for error in errors]
 
 
-async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    errors = jsonable_encoder(exc.errors())
-    if request.url.path.endswith("/credential"):
-        # The body of this request is a secret. An error must never repeat it, not even a
-        # rejected one (too long, wrong type, extra field).
-        errors = _without_input(errors)
+async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    # A body may hold a secret, and an error about another field can carry the whole body. So no
+    # error repeats what was sent, whatever the address: the sender has it already.
+    errors = _without_input(jsonable_encoder(exc.errors()))
     return JSONResponse(
         status_code=422,
         content=_body("validation_error", "The request is invalid.", errors),

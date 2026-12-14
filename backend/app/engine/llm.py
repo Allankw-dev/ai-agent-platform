@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from app.core.config import get_settings
-from app.models.enums import LLMProvider
+from app.models.enums import LLMProvider, RunErrorCode
 
 Message = dict[str, Any]
 ToolSpec = dict[str, Any]  # {"name": str, "description": str, "input_schema": JSON Schema}
@@ -29,6 +29,10 @@ ToolSpec = dict[str, Any]  # {"name": str, "description": str, "input_schema": J
 
 class LLMError(Exception):
     """The provider could not answer. The message is safe to show to users."""
+
+    def __init__(self, message: str, code: RunErrorCode | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class FinishReason(enum.StrEnum):

@@ -6,11 +6,12 @@ from typing import Any
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.agents import Agent, AgentVersion
-from app.models.enums import ApprovalStatus, RunEventType, RunStatus, StepStatus
+from app.models.agents import Agent, AgentVersion, Tool
+from app.models.enums import ApprovalStatus, RunErrorCode, RunEventType, RunStatus, StepStatus
 from app.models.runs import AgentRun, Approval, RunStep
 from app.repositories import run_events
 
+STARTED_STEPS = (StepStatus.RUNNING, StepStatus.SUCCEEDED, StepStatus.FAILED)
 OPEN_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.AWAITING_APPROVAL)
 
 
@@ -74,6 +75,22 @@ async def list_steps(session: AsyncSession, run_id: uuid.UUID) -> list[RunStep]:
         select(RunStep).where(RunStep.run_id == run_id).order_by(RunStep.sequence)
     )
     return list(rows)
+
+
+async def may_have_acted(session: AsyncSession, run_id: uuid.UUID) -> bool:
+    """Whether the run started an approved action that changes something outside. Running it again
+    could then do that a second time. Tools that only read or calculate do not count."""
+    return bool(
+        await session.scalar(
+            select(
+                exists()
+                .where(Approval.run_id == run_id, Approval.status == ApprovalStatus.APPROVED)
+                .where(RunStep.id == Approval.run_step_id)
+                .where(RunStep.status.in_(STARTED_STEPS))
+                .where(Tool.key == Approval.tool_key, Tool.is_sensitive)
+            )
+        )
+    )
 
 
 def _held_by(attempt: int | None) -> list[Any]:
@@ -211,6 +228,7 @@ async def finish(
     *,
     output: dict[str, object] | None = None,
     error: str | None = None,
+    error_code: RunErrorCode | None = None,
     attempt: int | None = None,
 ) -> bool:
     """Close a run that is still running. A run cancelled meanwhile stays cancelled, and when
@@ -222,6 +240,7 @@ async def finish(
             status=status,
             output=output,
             error=error,
+            error_code=error_code,
             finished_at=datetime.now(UTC),
             checkpoint=None,
         )

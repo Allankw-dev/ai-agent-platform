@@ -47,7 +47,7 @@ from app.engine.llm import LLMClient, LLMError
 from app.engine.recorder import RunRecorder, RunSuperseded
 from app.engine.recovery import Dispatch, Verdict, recover_run
 from app.models.agents import AgentVersion
-from app.models.enums import ApprovalStatus, RunStatus
+from app.models.enums import ApprovalStatus, RunErrorCode, RunStatus
 from app.models.runs import Approval
 from app.repositories import agents as agent_repo
 from app.repositories import approvals as approval_repo
@@ -158,11 +158,18 @@ async def _close(
     attempt: int | None = None,
     output: dict[str, object] | None = None,
     error: str | None = None,
+    error_code: RunErrorCode | None = None,
 ) -> None:
     async with maker() as session:
         await use_tenant(session, org_id=org_id)
         closed = await run_repo.finish(
-            session, run_id, status, output=output, error=error, attempt=attempt
+            session,
+            run_id,
+            status,
+            output=output,
+            error=error,
+            error_code=error_code,
+            attempt=attempt,
         )
         if closed and status is RunStatus.FAILED:
             # A run can fail in the middle of a step (the time limit cuts a model call off, or
@@ -435,6 +442,7 @@ async def _execute(
                 attempt=attempt,
                 output=output if text else None,
                 error=failure_message(outcome, state, limits),
+                error_code=state.get("error_code"),
             )
     except RunSuperseded:
         # Another worker has taken this run over: it is theirs now, so leave it exactly as it is.

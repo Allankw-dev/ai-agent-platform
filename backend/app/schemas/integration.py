@@ -10,7 +10,15 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 
 from app.models.enums import AI_CONNECTIONS, IntegrationProvider
 
@@ -168,6 +176,17 @@ def normalize_config(provider: IntegrationProvider, raw: dict[str, Any]) -> dict
     raise ValueError(f"The {provider.value} integration is not available yet.")
 
 
+def _secret_shape(value: SecretStr) -> SecretStr:
+    text = value.get_secret_value().strip()
+    if not text:
+        raise ValueError("The secret cannot be empty.")
+    if len(text) > MAX_SECRET_CHARS:
+        raise ValueError(f"The secret is longer than {MAX_SECRET_CHARS} characters.")
+    return SecretStr(text)
+
+
+# An API key or bot token. Write-only: nothing ever returns it.
+Secret = Annotated[SecretStr, AfterValidator(_secret_shape)]
 IntegrationName = Annotated[str, Field(min_length=2, max_length=200)]
 
 
@@ -184,6 +203,8 @@ class IntegrationCreate(BaseModel):
     provider: IntegrationProvider
     name: IntegrationName
     config: dict[str, Any] = Field(default_factory=dict)
+    # Saved together with the integration, or neither is.
+    secret: Secret | None = None
 
     _name = field_validator("name")(_clean_name)
 
@@ -208,21 +229,11 @@ class IntegrationUpdate(BaseModel):
 
 
 class CredentialSet(BaseModel):
-    """The secret to save (an API key or bot token). Write-only: nothing ever returns it."""
+    """The secret to save for an integration that exists."""
 
     model_config = ConfigDict(extra="forbid")
 
-    secret: SecretStr
-
-    @field_validator("secret")
-    @classmethod
-    def _secret_shape(cls, value: SecretStr) -> SecretStr:
-        text = value.get_secret_value().strip()
-        if not text:
-            raise ValueError("The secret cannot be empty.")
-        if len(text) > MAX_SECRET_CHARS:
-            raise ValueError(f"The secret is longer than {MAX_SECRET_CHARS} characters.")
-        return SecretStr(text)
+    secret: Secret
 
 
 class IntegrationRead(BaseModel):

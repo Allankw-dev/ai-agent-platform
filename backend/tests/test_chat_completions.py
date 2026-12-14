@@ -18,6 +18,8 @@ from app.engine.chat_completions import (
     Service,
 )
 from app.engine.llm import FinishReason, LLMError, LLMResponse, assistant_message, tool_message
+from app.engine.provider_http import error_for_status
+from app.models.enums import RunErrorCode
 
 SECRET = "sk-super-secret-key"  # noqa: S105 (a fake value used to prove it never leaks)
 TOOLS = [
@@ -391,6 +393,23 @@ async def test_errors_are_ours_and_never_repeat_the_services(status: int, expect
     body = {"error": {"message": f"Your api key {SECRET} PRIVATE-DETAIL"}}
     message = await failure(says(body, status))
     assert expected in message and "PRIVATE" not in message
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [(503, RunErrorCode.MODEL_OVERLOADED), (500, None), (429, None), (404, None)],
+)
+def test_only_an_overload_is_marked_as_one(status: int, code: RunErrorCode | None) -> None:
+    assert error_for_status(status, "m").code is code
+
+
+async def test_no_answer_in_time_counts_as_an_overload() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("x")
+
+    with pytest.raises(LLMError) as caught:
+        await complete(client(handler))
+    assert caught.value.code is RunErrorCode.MODEL_OVERLOADED
 
 
 async def test_an_error_inside_a_successful_reply_is_an_error() -> None:

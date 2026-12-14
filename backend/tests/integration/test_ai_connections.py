@@ -129,6 +129,10 @@ async def work(ws: Workspace, maker: Maker, run_id: str) -> dict[str, Any]:
     return await ws.detail(run_id)
 
 
+async def _no_wait(_seconds: float) -> None:
+    """Instead of the pause between attempts."""
+
+
 def error(response: httpx.Response, status: int) -> tuple[str, str]:
     assert response.status_code == status, response.text
     body = response.json()["error"]
@@ -158,9 +162,54 @@ async def test_testing_a_connection_lists_models_with_its_own_key(
     connection_id = await connect(workspace)
     response = await workspace.api.get(DEV, f"{workspace.base}/integrations/{connection_id}/models")
     assert response.status_code == 200, response.text
-    assert response.json() == {"models": [{"id": "gemini-a", "name": "Gemini A"}]}
+    assert response.json() == {
+        "models": [{"id": "gemini-a", "name": "Gemini A", "recommended": False, "preview": False}]
+    }
     assert google.keys == [KEY]
     assert [request.method for request in google.requests] == ["GET"]  # generates no text
+
+
+async def test_the_model_list_starts_with_what_to_pick_and_leaves_out_other_kinds(
+    workspace: Workspace, google: Google
+) -> None:
+    listed = {
+        "models": [
+            {"name": f"models/{model}", "supportedGenerationMethods": ["generateContent"]}
+            for model in (
+                "gemini-3-flash-preview",
+                "gemini-3.1-flash-image",
+                "gemini-3.5-flash-lite",
+            )
+        ]
+    }
+    google.respond = lambda _request: httpx.Response(200, json=listed)
+    connection_id = await connect(workspace)
+    response = await workspace.api.get(DEV, f"{workspace.base}/integrations/{connection_id}/models")
+    found = [(m["id"], m["recommended"], m["preview"]) for m in response.json()["models"]]
+    assert found == [
+        ("gemini-3.5-flash-lite", True, False),
+        ("gemini-3-flash-preview", False, True),
+    ]
+
+
+async def test_an_overloaded_model_is_a_reason_the_run_page_can_act_on(
+    workspace: Workspace, google: Google, runtime_maker: Maker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.engine.provider_http.asyncio.sleep", _no_wait)
+    google.respond = lambda _request: httpx.Response(503, json={"error": {"message": "PRIVATE"}})
+    agent_id = await workspace.create_agent(connection_id=await connect(workspace))
+    run = await work(workspace, runtime_maker, await workspace.new_run(agent_id))
+    assert (run["status"], run["error_code"]) == ("failed", "model_overloaded")
+    assert "overloaded" in run["error"] and "PRIVATE" not in json.dumps(run)
+
+
+async def test_another_failure_is_not_called_an_overload(
+    workspace: Workspace, google: Google, runtime_maker: Maker
+) -> None:
+    google.respond = lambda _request: httpx.Response(404, json={})
+    agent_id = await workspace.create_agent(connection_id=await connect(workspace))
+    run = await work(workspace, runtime_maker, await workspace.new_run(agent_id))
+    assert (run["status"], run["error_code"]) == ("failed", None)
 
 
 async def test_only_people_who_see_integrations_can_test_one(

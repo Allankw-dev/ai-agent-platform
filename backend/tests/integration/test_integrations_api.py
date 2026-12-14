@@ -385,6 +385,58 @@ async def test_without_an_encryption_key_nothing_is_saved(
     assert (await workspace.api.get(ADMIN, url(workspace))).status_code == 200
 
 
+# ---------- the settings and the secret in one request ----------
+
+
+async def test_the_secret_can_be_saved_with_the_integration(
+    workspace: Workspace, vault_key: str, runtime_maker: Maker
+) -> None:
+    response = await workspace.api.post(ADMIN, url(workspace), json={**SLACK, "secret": SECRET})
+    assert response.status_code == 201, response.text
+    assert response.json()["has_credential"] is True
+    assert SECRET not in response.text
+    # One transaction, so both entries carry the same time.
+    assert sorted(actions(workspace)) == ["credential.added", "integration.created"]
+    assert SECRET not in audit_text(workspace)
+    integration_id = response.json()["id"]
+    assert await reveal(runtime_maker, workspace.org_id, integration_id) == SECRET
+
+
+async def test_when_the_secret_cannot_be_saved_neither_is_the_integration(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Otherwise trying again would only say that the name is taken."""
+    monkeypatch.delenv("CREDENTIAL_ENCRYPTION_KEY", raising=False)
+    monkeypatch.setattr(get_settings(), "credential_encryption_key", None)
+    response = await workspace.api.post(ADMIN, url(workspace), json={**SLACK, "secret": SECRET})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "credentials_not_configured"
+    assert SECRET not in response.text
+    assert workspace.api.scalar("SELECT count(*) FROM integrations") == 0
+    assert actions(workspace) == []
+
+
+@pytest.mark.parametrize("secret", ["", "   ", "x" * 5_000, 7, {"a": SECRET}])
+async def test_a_bad_secret_saves_nothing_and_is_not_echoed(
+    workspace: Workspace, vault_key: str, secret: Any
+) -> None:
+    response = await workspace.api.post(ADMIN, url(workspace), json={**SLACK, "secret": secret})
+    assert response.status_code == 422
+    assert SECRET not in response.text and "x" * 100 not in response.text
+    assert workspace.api.scalar("SELECT count(*) FROM integrations") == 0
+
+
+async def test_a_taken_name_does_not_touch_the_secret_already_there(
+    workspace: Workspace, vault_key: str, runtime_maker: Maker
+) -> None:
+    integration_id = await create(workspace, {**SLACK, "secret": SECRET})
+    again = await workspace.api.post(ADMIN, url(workspace), json={**SLACK, "secret": NEW_SECRET})
+    assert again.status_code == 409
+    assert "Team Slack" in again.json()["error"]["message"]
+    assert NEW_SECRET not in again.text
+    assert await reveal(runtime_maker, workspace.org_id, integration_id) == SECRET
+
+
 async def test_an_unusable_key_is_refused_without_saving(
     workspace: Workspace, monkeypatch: pytest.MonkeyPatch
 ) -> None:

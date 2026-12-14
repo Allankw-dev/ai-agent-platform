@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RunDetailPage } from "@/features/runs/run-detail-page";
-import type { OrgRole } from "@/lib/api/types";
-import { inOrg } from "@/test/agents";
+import type { OrgRole, RunDetail } from "@/lib/api/types";
+import { agent, inOrg, version } from "@/test/agents";
 import {
   apiError,
   apiFetch,
@@ -381,6 +381,132 @@ describe("RunDetailPage", () => {
     expect((options as { headers: Record<string, string> }).headers["Idempotency-Key"]).toEqual(
       expect.any(String),
     );
+  });
+
+  describe("running again after an action was carried out", () => {
+    const RUNS = "/organizations/org-1/agents/agent-1/runs";
+
+    it("asks first, because the action could happen twice", async () => {
+      routeApi({
+        [`GET ${RUN}`]: runDetail({ may_have_acted: true }),
+        [`POST ${RUNS}`]: run({ id: "run-2", status: "queued" }),
+      });
+      renderRun();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Run again" }));
+      expect(screen.getByText(/could do it a second time/)).toBeInTheDocument();
+      expect(callsTo("POST", RUNS)).toHaveLength(0);
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByText(/could do it a second time/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Run again" }));
+      await user.click(screen.getByRole("button", { name: "Run again anyway" }));
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/orgs/org-1/runs/run-2"));
+    });
+  });
+
+  describe("when the model was overloaded", () => {
+    const AGENT = "/organizations/org-1/agents/agent-1";
+    const MODELS = "GET /organizations/org-1/integrations/ai-1/models";
+    const choice = (id: string, recommended = false) => ({
+      id,
+      name: id,
+      recommended,
+      preview: false,
+    });
+    const used = version(2, { uses_connection: true, connection_id: "ai-1", model: "busy-model" });
+    const overloaded = (more: Partial<RunDetail> = {}) =>
+      runDetail({
+        status: "failed",
+        output: null,
+        error: "The model 'busy-model' is overloaded right now (HTTP 503).",
+        error_code: "model_overloaded",
+        ...more,
+      });
+    const routes = (detail: RunDetail, current = used) => ({
+      [`GET ${RUN}`]: detail,
+      [`GET ${AGENT}`]: agent({ current_version: current }),
+      [MODELS]: { models: [choice("busy-model", true), choice("calm", true), choice("other")] },
+      [`POST ${AGENT}/versions`]: version(3, { model: "calm" }),
+      [`POST ${AGENT}/runs`]: run({ id: "run-2", status: "queued" }),
+    });
+
+    it("switches the model in a new version and runs the same message", async () => {
+      routeApi(routes(overloaded()));
+      renderRun();
+      const select = await screen.findByLabelText("Use this model instead");
+      await waitFor(() => expect(select).toHaveValue("calm"));
+      const names = within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+      expect(names).toEqual(["calm (recommended)", "other"]); // not the one that failed
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Switch model and run again" }));
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/orgs/org-1/runs/run-2"));
+
+      const [, saved] = callsTo("POST", `${AGENT}/versions`)[0] as [string, { body: unknown }];
+      expect(saved.body).toMatchObject({
+        config: {
+          model: "calm",
+          connection_id: "ai-1",
+          system_instructions: "You help with maths.",
+        },
+        change_note: "Switched from busy-model, which was overloaded",
+      });
+      const [, started] = callsTo("POST", `${AGENT}/runs`)[0] as [string, { body: unknown }];
+      expect(started.body).toEqual({ message: "What is 16% VAT on KES 12,500?" });
+    });
+
+    it("saves no second version when only starting the run failed", async () => {
+      routeApi({
+        ...routes(overloaded()),
+        [`POST ${AGENT}/runs`]: apiError(409, "x", "Too many runs."),
+      });
+      renderRun();
+      const user = userEvent.setup();
+      const button = await screen.findByRole("button", { name: "Switch model and run again" });
+      await waitFor(() => expect(button).toBeEnabled());
+      await user.click(button);
+      expect(await screen.findByText("Too many runs.")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Switch model and run again" }));
+      await waitFor(() => expect(callsTo("POST", `${AGENT}/runs`)).toHaveLength(2));
+      expect(callsTo("POST", `${AGENT}/versions`)).toHaveLength(1);
+    });
+
+    it("asks first when the run had already carried out an action", async () => {
+      routeApi(routes(overloaded({ may_have_acted: true })));
+      renderRun();
+      const user = userEvent.setup();
+      const button = await screen.findByRole("button", { name: "Switch model and run again" });
+      await waitFor(() => expect(button).toBeEnabled());
+      await user.click(button);
+      expect(callsTo("POST", `${AGENT}/versions`)).toHaveLength(0);
+      await user.click(screen.getByRole("button", { name: "Switch and run anyway" }));
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/orgs/org-1/runs/run-2"));
+    });
+
+    it("does not offer it when the agent has changed since", async () => {
+      routeApi(routes(overloaded(), version(5, { model: "newer" })));
+      renderRun();
+      expect(await screen.findByText(/has changed since this run/)).toBeInTheDocument();
+      expect(screen.queryByLabelText("Use this model instead")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        "a run of a deployment, whose version is fixed",
+        overloaded({ deployment_id: "dep-1" }),
+        "developer",
+      ],
+      ["another kind of failure", overloaded({ error_code: null }), "developer"],
+      ["a member", overloaded(), "member"],
+    ] as const)("does not offer it for %s", async (_name, detail, role) => {
+      routeApi(routes(detail));
+      renderRun(role);
+      expect(await screen.findByText(/is overloaded right now/)).toBeInTheDocument();
+      expect(screen.queryByText("Try another model")).not.toBeInTheDocument();
+      expect(callsTo("GET", AGENT)).toHaveLength(0);
+    });
   });
 
   it("shows why Run again was refused", async () => {

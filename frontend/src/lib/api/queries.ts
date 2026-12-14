@@ -576,6 +576,8 @@ export function useCreateIntegration(orgId: string) {
       provider: IntegrationProvider;
       name: string;
       config: Record<string, unknown>;
+      /** Write-only, like `useSaveSecret`. Saved with the rest, or nothing is saved. */
+      secret?: string;
     }) =>
       apiFetch<Integration>(`/organizations/${orgId}/integrations`, {
         method: "POST",

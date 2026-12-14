@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.enums import RunEventType, RunStatus, RunTrigger, StepStatus, StepType
+from app.models.enums import RunErrorCode, RunEventType, RunStatus, RunTrigger, StepStatus, StepType
 from app.schemas.approval import ApprovalSummary
 
 
@@ -35,6 +35,8 @@ class RunRead(BaseModel):
     input: dict[str, Any]
     output: dict[str, Any] | None
     error: str | None
+    # Set when a person can do something about the failure, such as choosing another model.
+    error_code: RunErrorCode | None
     input_tokens: int
     output_tokens: int
     cost_usd: float  # an estimate, see app/engine/pricing.py
@@ -65,6 +67,8 @@ class RunStepRead(BaseModel):
 
 class RunDetail(RunRead):
     steps: list[RunStepRead]
+    # An approved action that changes something outside was started, so running again may repeat it.
+    may_have_acted: bool
     # Set while the run waits for a person's decision.
     pending_approval: ApprovalSummary | None = None
 

@@ -28,6 +28,7 @@ from app.models.base import (
 )
 from app.models.enums import (
     ApprovalStatus,
+    RunErrorCode,
     RunEventType,
     RunStatus,
     RunTrigger,
@@ -53,6 +54,7 @@ class AgentRun(UUIDPrimaryKeyMixin, TenantMixin, Base):
     input: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     output: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     error: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[RunErrorCode | None] = mapped_column(enum_column(RunErrorCode, "error_code"))
     idempotency_key: Mapped[str | None] = mapped_column(String(200))
     input_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     output_tokens: Mapped[int] = mapped_column(Integer, server_default=text("0"))

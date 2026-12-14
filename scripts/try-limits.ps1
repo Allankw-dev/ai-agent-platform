@@ -9,7 +9,7 @@
 #   5. puts the limits back exactly as they were (even if something above fails).
 # Creates one new agent per run and starts two real (small) Gemini runs.
 param(
-    [string]$Model = "gemini-3-flash-preview"
+    [string]$Model = "gemini-3.5-flash-lite"
 )
 
 $ErrorActionPreference = "Stop"

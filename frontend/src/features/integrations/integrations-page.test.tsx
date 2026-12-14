@@ -135,12 +135,11 @@ describe("the list", () => {
 });
 
 describe("adding an integration", () => {
-  it("creates it and saves the secret in a separate write-only request", async () => {
+  it("sends the settings and the secret together, so neither is saved without the other", async () => {
     const user = userEvent.setup();
     routeApi({
       [LIST]: page([]),
-      [`POST ${BASE}`]: integration({ id: "int-9", name: "Team Slack" }),
-      [`PUT ${BASE}/int-9/credential`]: withSecret(),
+      [`POST ${BASE}`]: withSecret(),
     });
     renderAs("admin");
     await user.click(await screen.findByRole("button", { name: "Add integration" }));
@@ -153,27 +152,21 @@ describe("adding an integration", () => {
     await user.type(secretBox, SECRET);
     await user.click(screen.getByRole("button", { name: "Add integration", hidden: false }));
 
-    await waitFor(() => expect(callsTo("PUT", `${BASE}/int-9/credential`)).toHaveLength(1));
+    await waitFor(() => expect(callsTo("POST", BASE)).toHaveLength(1));
     const [, createOptions] = callsTo("POST", BASE)[0] as [string, { body: unknown }];
     expect(createOptions.body).toEqual({
       provider: "slack",
       name: "Team Slack",
       config: { allowed_channels: ["C0123456789"] },
+      secret: SECRET,
     });
-    // The secret travels only in the credential request, never with the settings.
-    expect(JSON.stringify(createOptions.body)).not.toContain(SECRET);
-    const [, putOptions] = callsTo("PUT", `${BASE}/int-9/credential`)[0] as [
-      string,
-      { body: unknown },
-    ];
-    expect(putOptions.body).toEqual({ secret: SECRET });
     await waitFor(() =>
       expect(screen.queryByLabelText("Secret (optional)")).not.toBeInTheDocument(),
     );
     expect(document.body.textContent).not.toContain(SECRET);
   });
 
-  it("does not call the credential endpoint when no secret was typed", async () => {
+  it("sends no secret when none was typed", async () => {
     const user = userEvent.setup();
     routeApi({ [LIST]: page([]), [`POST ${BASE}`]: integration() });
     renderAs("owner");
@@ -188,9 +181,7 @@ describe("adding an integration", () => {
       auth_header: "Authorization",
       auth_scheme: "Bearer",
     });
-    expect(apiFetch.mock.calls.some(([, o]) => (o as { method?: string })?.method === "PUT")).toBe(
-      false,
-    );
+    expect(options.body).not.toHaveProperty("secret");
   });
 
   it("asks for a name before calling the API", async () => {
@@ -222,12 +213,11 @@ describe("adding an integration", () => {
     expect(screen.getByLabelText("Name")).toBeInTheDocument(); // the form stays open
   });
 
-  it("keeps the integration and says so when only its secret failed to save", async () => {
+  it("keeps the form open when the secret could not be saved, so trying again works", async () => {
     const user = userEvent.setup();
     routeApi({
       [LIST]: page([]),
-      [`POST ${BASE}`]: integration({ id: "int-9" }),
-      [`PUT ${BASE}/int-9/credential`]: apiError(
+      [`POST ${BASE}`]: apiError(
         503,
         "credentials_not_configured",
         "Saving and using credentials needs CREDENTIAL_ENCRYPTION_KEY to be set on the server.",
@@ -238,8 +228,8 @@ describe("adding an integration", () => {
     await user.type(screen.getByLabelText("Name"), "Team Slack");
     await user.type(screen.getByLabelText("Secret (optional)"), SECRET);
     await user.click(screen.getByRole("button", { name: "Add integration" }));
-    expect(await screen.findByText(/was added, but its secret was not saved/)).toBeInTheDocument();
-    expect(screen.getByText(/CREDENTIAL_ENCRYPTION_KEY/)).toBeInTheDocument();
+    expect(await screen.findByText(/CREDENTIAL_ENCRYPTION_KEY/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Team Slack");
     expect(document.body.textContent).not.toContain(SECRET);
   });
 });
@@ -406,8 +396,7 @@ describe("AI providers", () => {
     const user = userEvent.setup();
     routeApi({
       [LIST]: page([]),
-      [`POST ${BASE}`]: aiConnection({ has_credential: false }),
-      [`PUT ${BASE}/ai-1/credential`]: aiConnection(),
+      [`POST ${BASE}`]: aiConnection(),
     });
     renderAs("owner");
     await user.click(await screen.findByRole("button", { name: "Connect an AI provider" }));
@@ -427,11 +416,57 @@ describe("AI providers", () => {
     expect(box).toHaveAttribute("type", "password");
     await user.type(box, KEY);
     await user.click(screen.getByRole("button", { name: "Connect" }));
-    await waitFor(() => expect(callsTo("PUT", `${BASE}/ai-1/credential`)).toHaveLength(1));
+    await waitFor(() => expect(callsTo("POST", BASE)).toHaveLength(1));
     const [, created] = callsTo("POST", BASE)[0] as [string, { body: unknown }];
-    expect(created.body).toEqual({ provider: "gemini", name: "Google Gemini", config: {} });
+    expect(created.body).toEqual({
+      provider: "gemini",
+      name: "Google Gemini",
+      config: {},
+      secret: KEY,
+    });
     await waitFor(() => expect(screen.queryByLabelText("API key")).not.toBeInTheDocument());
     expect(document.body.textContent).not.toContain(KEY);
+  });
+
+  describe("when the name is taken", () => {
+    const taken = apiError(409, "integration_name_taken", "You already have one of this type.");
+    const named = { name: "Google Gemini" };
+
+    async function connectAgain(existing: Integration) {
+      const user = userEvent.setup();
+      routeApi({
+        [LIST]: page([existing]),
+        [`POST ${BASE}`]: taken,
+        [`PUT ${BASE}/ai-1/credential`]: aiConnection(named),
+      });
+      renderAs("owner");
+      await user.click(await screen.findByRole("button", { name: "Connect an AI provider" }));
+      await user.type(screen.getByLabelText("API key"), KEY);
+      await user.click(screen.getByRole("button", { name: "Connect" }));
+      await screen.findByText("You already have one of this type.");
+      return user;
+    }
+
+    it("offers to finish the connection that has no key yet", async () => {
+      const user = await connectAgain(aiConnection({ ...named, has_credential: false }));
+      await user.type(screen.getByLabelText("API key"), "-fixed"); // corrected after the error
+      await user.click(screen.getByRole("button", { name: "Save this key in “Google Gemini”" }));
+      await waitFor(() => expect(callsTo("PUT", `${BASE}/ai-1/credential`)).toHaveLength(1));
+      const [, saved] = callsTo("PUT", `${BASE}/ai-1/credential`)[0] as [string, { body: unknown }];
+      expect(saved.body).toEqual({ secret: `${KEY}-fixed` });
+      await waitFor(() => expect(screen.queryByLabelText("API key")).not.toBeInTheDocument());
+    });
+
+    it("never offers to overwrite a key that is already saved", async () => {
+      await connectAgain(aiConnection(named));
+      expect(screen.queryByRole("button", { name: /Save this key in/ })).not.toBeInTheDocument();
+    });
+
+    it("stops offering it once another name is typed", async () => {
+      const user = await connectAgain(aiConnection({ ...named, has_credential: false }));
+      await user.type(screen.getByLabelText("Name"), " 2");
+      expect(screen.queryByRole("button", { name: /Save this key in/ })).not.toBeInTheDocument();
+    });
   });
 
   it("can be tested", async () => {
@@ -499,11 +534,9 @@ describe("AI providers", () => {
 
   it("can be any service by address", async () => {
     const user = userEvent.setup();
-    const made = aiConnection({ provider: "custom_ai", has_credential: false });
     routeApi({
       [LIST]: page([]),
-      [`POST ${BASE}`]: made,
-      [`PUT ${BASE}/ai-1/credential`]: { ...made, has_credential: true },
+      [`POST ${BASE}`]: aiConnection({ provider: "custom_ai" }),
     });
     renderAs("owner");
     await user.click(await screen.findByRole("button", { name: "Connect an AI provider" }));
@@ -515,12 +548,13 @@ describe("AI providers", () => {
 
     await user.type(screen.getByLabelText("Address"), "https://ai.example.com/v1");
     await user.click(screen.getByRole("button", { name: "Connect" }));
-    await waitFor(() => expect(callsTo("PUT", `${BASE}/ai-1/credential`)).toHaveLength(1));
+    await waitFor(() => expect(callsTo("POST", BASE)).toHaveLength(1));
     const [, created] = callsTo("POST", BASE)[0] as [string, { body: unknown }];
     expect(created.body).toEqual({
       provider: "custom_ai",
       name: "Another service",
       config: { base_url: "https://ai.example.com/v1" },
+      secret: KEY,
     });
   });
 

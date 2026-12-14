@@ -18,6 +18,7 @@ import httpx
 import structlog
 
 from app.engine.llm import LLMError
+from app.models.enums import RunErrorCode
 from app.tools.netsafety import (
     AddressNotAllowedError,
     HostResolutionError,
@@ -68,7 +69,8 @@ def error_for_status(status: int, model: str) -> LLMError:
     if status == 503:
         return LLMError(
             f"The model {model!r} is overloaded right now (HTTP 503). Try again in a few "
-            "minutes or choose another model."
+            "minutes or choose another model.",
+            RunErrorCode.MODEL_OVERLOADED,
         )
     if status >= 500:
         return LLMError("The AI provider is temporarily unavailable. Try again soon.")
@@ -151,7 +153,8 @@ class ProviderHttp:
                     log.warning("llm.read_timeout", model=model, seconds=self._timeout)
                     raise LLMError(
                         f"The model {model!r} did not answer within {self._timeout:g} seconds; it "
-                        "may be overloaded. Try again or choose another model."
+                        "may be overloaded. Try again or choose another model.",
+                        RunErrorCode.MODEL_OVERLOADED,
                     ) from None
                 except httpx.HTTPError as exc:
                     log.warning("llm.connection_error", model=model, error=type(exc).__name__)

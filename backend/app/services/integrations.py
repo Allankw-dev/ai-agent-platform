@@ -27,11 +27,11 @@ def _not_found() -> ApiError:
     return ApiError(404, "integration_not_found", "Integration not found.")
 
 
-def _name_taken() -> ApiError:
+def _name_taken(name: str) -> ApiError:
     return ApiError(
         409,
         "integration_name_taken",
-        "An integration of that type with that name already exists.",
+        f"You already have one of this type named “{name}”. Use that one, or choose another name.",
     )
 
 
@@ -117,7 +117,7 @@ async def create_integration(
             session.add(integration)
             await session.flush()
     except IntegrityError as exc:
-        raise _name_taken() from exc
+        raise _name_taken(body.name) from exc
     await audit.record(
         session,
         org_id=ctx.org_id,
@@ -127,6 +127,11 @@ async def create_integration(
         resource_id=integration.id,
         details={"provider": body.provider.value, "name": body.name},
     )
+    if body.secret is not None:
+        # In the same transaction: if it cannot be saved, the integration is not left without it.
+        await credential_service.save_secret(
+            session, ctx, integration.id, body.secret.get_secret_value()
+        )
     await session.commit()
     return _read(await _load(session, ctx, integration.id))
 
@@ -158,7 +163,7 @@ async def update_integration(
             async with session.begin_nested():
                 await session.flush()
         except IntegrityError as exc:
-            raise _name_taken() from exc
+            raise _name_taken(body.name or "") from exc
         await audit.record(
             session,
             org_id=ctx.org_id,

@@ -44,7 +44,10 @@ Organization pages have an **Agents** tab (`/orgs/{org}/agents`):
 
 - **List:** search by name, filter by status, and see each agent's status, version and model.
 - **Create / edit:** one form for details, behavior (model, instructions, objectives), tools, and
-  limits. The model is free text with suggestions, because model names change.
+  limits. The model box takes any name, because model names change. Its list shows what the
+  chosen connection's key can really use, recommended models first. The recommended names are in
+  `app/engine/model_catalog.py` and, for this server's own key, in `agent-form-model.ts`: keep them in
+  step, and list only finished models under fixed names.
 - **Saving an edit:** changed behavior is saved as a **new version**; a changed name or
   description updates the agent itself. Only what changed is sent, and saving with no changes
   does nothing. If the new version saves but the rename is refused (for example the name is
