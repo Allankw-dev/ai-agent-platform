@@ -42,4 +42,5 @@ anything the app needs.
   pages. The policy still blocks scripts from other places and sending data to other places.
 - **Nothing limits requests that are not signed in** by address (sign-in itself is Supabase's, which
   has its own limits). The hosting in front of the app should add one when it goes online.
-- **No outside security review yet.** The thorough testing before launch includes a penetration test.
+- **No outside security review yet.** Our own attack tests and scans, and what they found, are in
+  `docs/launch-testing.md`; an independent review is still needed before paying customers.
