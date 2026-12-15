@@ -85,6 +85,14 @@ for ($i = 0; $i -lt 120; $i++) {
 }
 Write-Step ("runs still queued or running: {0}" -f "$open".Trim())
 
+# Anything still open is a finding: keep what it needs to be understood.
+docker compose @files exec -T db psql -U app -d agentplatform -c `
+    "select id, status, attempt, created_at, started_at, heartbeat_at, last_resumed_at from agent_runs where status::text in ('queued','running')" `
+    *> "loadtest/results/$name-open-runs.txt"
+docker compose @files exec -T db psql -U app -d agentplatform -c `
+    "select e.run_id, e.seq, e.type, e.created_at from run_events e join agent_runs r on r.id = e.run_id where r.status::text in ('queued','running') order by e.run_id, e.seq" `
+    *> "loadtest/results/$name-open-run-events.txt"
+docker compose @files logs --no-color --timestamps worker scheduler *> "loadtest/results/$name-worker.log"
 docker compose @files exec -T api python /loadtest/check.py *> "loadtest/results/$name-check.json"
 docker compose @files exec -T api python /loadtest/summary.py $name 60 4 12 | Tee-Object "loadtest/results/$name-summary.txt"
 Write-Host '-- timeline:'

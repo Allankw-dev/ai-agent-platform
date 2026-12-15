@@ -43,3 +43,25 @@ Note: a leftover load generator from a stopped 2-hour test was still running (it
 longer valid after the restart, but each request still cost the API a token check). A second
 diag2 run straight after measured pages p95 1.3-1.9 s with the same leftover; not used.
 run.ps1 now removes leftovers before each test.
+
+## crash (crash.ps1: 60 people, 9 min, API 4, worker 12; database on a volume)
+Kills, with SIGKILL: worker at +2 min (back after 20 s), database at +3.5 min (back after 10 s),
+API at +5 min (back after 5 s); then up to 10 min for interrupted runs to be recovered.
+Requests refused while a part is down are counted as failures (3.5-5%), and speed during the
+outages is not a target; what this test checks is the last three lines of its summary.
+
+Runs 1-3 each lost one run, all at the moment the database was killed; each was fixed with a test
+that failed first:
+1. Crashed mid-run, and the worker could not mark it failed: the heartbeat still took the run off
+   the active list, so no sweep looked at it.
+2. Same, but while saving the answer (after the heartbeat had ended normally).
+   Fix for both: when even marking the run failed is impossible, the worker lists it as active
+   again, and the scheduler's sweep takes it over once it goes quiet.
+3. The worker could not claim a new run at all, so it stayed queued with its task used up.
+   Fix: the task is tried again (15 s, doubling to 5 min, for about a day); a claim is one
+   statement, so it can never start a run twice.
+
+Run 4 (all three fixes): 11,541 requests; ready again 3 s after the database crash and 11 s after
+the API crash; runs still open 1 s after the load ended: 0.
+no run lost (0), no tool call run twice (0), no organization past its quota (0): PASS.
+(In run 4 the database kill did not land on a claim, so fix 3 is proven by its tests only.)

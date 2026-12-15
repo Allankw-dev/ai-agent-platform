@@ -1,8 +1,18 @@
 import asyncio
 import uuid
 
-from app.engine.executor import execute_run, resume_run
+from celery import Task
+
+from app.engine.executor import CouldNotStart, execute_run, resume_run
 from app.workers.celery_app import celery_app
+
+# A worker that could not even claim its run (the database was down) tries again later: from 15 s,
+# doubling, at most every 5 minutes, for about a day. Nothing had happened, so trying is harmless.
+START_RETRIES = 300
+
+
+def start_retry_delay(retries: int) -> int:
+    return int(min(15 * 2**retries, 300))
 
 
 @celery_app.task(name="system.ping")
@@ -14,11 +24,20 @@ def ping() -> str:
 # The hard limit sits above the platform's longest per-agent timeout (AGENT_TIMEOUT_CEILING_SECONDS,
 # 300 by default) plus slack for loading and closing the run. The engine enforces each agent's own,
 # shorter timeout itself.
-@celery_app.task(name="agents.execute_run", time_limit=420, soft_time_limit=390)
-def execute_run_task(run_id: str, org_id: str) -> None:
+@celery_app.task(
+    name="agents.execute_run",
+    bind=True,
+    max_retries=START_RETRIES,
+    time_limit=420,
+    soft_time_limit=390,
+)
+def execute_run_task(self: Task, run_id: str, org_id: str) -> None:
     """Run one queued agent run. Redelivery is safe: a run that is not queued is never rerun, and
     one delivered while its worker has died is taken over instead (see engine/recovery.py)."""
-    asyncio.run(execute_run(uuid.UUID(run_id), uuid.UUID(org_id)))
+    try:
+        asyncio.run(execute_run(uuid.UUID(run_id), uuid.UUID(org_id)))
+    except CouldNotStart as exc:
+        raise self.retry(exc=exc, countdown=start_retry_delay(self.request.retries)) from exc
 
 
 @celery_app.task(name="agents.recover_stale_runs", time_limit=120, soft_time_limit=100)
@@ -57,10 +76,19 @@ async def _fire_due_schedules() -> dict[str, int]:
         return (await fire_due_schedules(maker, celery_dispatcher)).as_dict()
 
 
-@celery_app.task(name="agents.resume_run", time_limit=420, soft_time_limit=390)
-def resume_run_task(run_id: str, org_id: str) -> None:
+@celery_app.task(
+    name="agents.resume_run",
+    bind=True,
+    max_retries=START_RETRIES,
+    time_limit=420,
+    soft_time_limit=390,
+)
+def resume_run_task(self: Task, run_id: str, org_id: str) -> None:
     """Continue a run that was waiting for a person's decision.
 
     Safe to repeat: only one call can claim the run, and the rest do nothing.
     """
-    asyncio.run(resume_run(uuid.UUID(run_id), uuid.UUID(org_id)))
+    try:
+        asyncio.run(resume_run(uuid.UUID(run_id), uuid.UUID(org_id)))
+    except CouldNotStart as exc:
+        raise self.retry(exc=exc, countdown=start_retry_delay(self.request.retries)) from exc

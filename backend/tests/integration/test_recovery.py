@@ -15,7 +15,7 @@ import pytest
 
 from app.core.config import get_settings
 from app.engine import liveness
-from app.engine.executor import BAD_CHECKPOINT, execute_run
+from app.engine.executor import BAD_CHECKPOINT, CouldNotStart, execute_run
 from app.engine.llm import LLMResponse
 from app.engine.recorder import RunRecorder
 from app.engine.recovery import (
@@ -708,6 +708,67 @@ async def test_the_scheduler_sweep_takes_over_only_runs_whose_worker_is_really_g
     assert await redis.zscore(liveness.REGISTRY, f"{workspace.org_id}:{alive}") is not None
     await redis.zrem(liveness.REGISTRY, f"{workspace.org_id}:{alive}", "not-a-run")
     await redis.aclose()
+
+
+class DatabaseGone:
+    async def complete(self, **_: Any) -> LLMResponse:
+        raise ConnectionError("server closed the connection unexpectedly")
+
+
+@pytest.mark.parametrize("fails", ["during the work", "while saving the answer"])
+async def test_a_run_whose_worker_could_not_close_it_stays_listed_and_is_taken_over(
+    workspace: Workspace, runtime_maker: Maker, monkeypatch: pytest.MonkeyPatch, fails: str
+) -> None:
+    """Found by the crash test: the database went away, so the worker could neither carry on nor
+    mark the run finished or failed. The run was left 'running' and off the active list, where no
+    sweep would ever look. It happened both in the middle of the work and when saving the answer."""
+    import app.engine.executor as executor
+
+    async def cannot_close(*_: Any, **__: Any) -> None:
+        raise ConnectionError("failed to resolve host 'db'")
+
+    llm = DatabaseGone() if fails == "during the work" else ScriptedLLM(reply("Hi"))
+    run_id = await new_run(workspace)
+    monkeypatch.setattr(executor, "_close", cannot_close)
+    await work(workspace, runtime_maker, run_id, llm)
+    monkeypatch.undo()
+    assert (await workspace.detail(run_id))["status"] == "running"
+
+    redis = liveness._client(get_settings().redis_url)
+    member = f"{workspace.org_id}:{run_id}"
+    assert await redis.zscore(liveness.REGISTRY, member) is not None  # still where sweeps look
+
+    # A minute later its heartbeat is old, and the next sweep takes it over.
+    workspace.api.execute(
+        "UPDATE agent_runs SET heartbeat_at = now() - interval '10 minutes' WHERE id = :r", r=run_id
+    )
+    await redis.zadd(liveness.REGISTRY, {member: (await redis.time())[0] - 600})
+    dispatched = Dispatched()
+    counts = await recover_stale_runs(runtime_maker, dispatch=dispatched)
+    assert counts["requeued"] == 1
+    assert dispatched.sent == [ids(workspace, run_id)]
+    assert await redis.zscore(liveness.REGISTRY, member) is None
+    await redis.aclose()
+
+
+async def test_a_run_whose_worker_could_not_claim_it_stays_queued_to_be_tried_again(
+    workspace: Workspace, runtime_maker: Maker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Found by the crash test: the database went away just as a worker picked the run up. Nothing
+    had happened yet, so the run is not failed: the task says so, and Celery tries it again."""
+
+    async def database_gone(*_: Any, **__: Any) -> None:
+        raise ConnectionError("server closed the connection unexpectedly")
+
+    run_id = await new_run(workspace)
+    monkeypatch.setattr(run_repo, "claim", database_gone)
+    with pytest.raises(CouldNotStart):
+        await work(workspace, runtime_maker, run_id, ScriptedLLM(reply("Hi")))
+    monkeypatch.undo()
+    assert (await workspace.detail(run_id))["status"] == "queued"
+
+    await work(workspace, runtime_maker, run_id, ScriptedLLM(reply("Hi")))  # the retry
+    assert (await workspace.detail(run_id))["status"] == "succeeded"
 
 
 async def test_the_sweep_does_nothing_when_nothing_is_listed(runtime_maker: Maker) -> None:
