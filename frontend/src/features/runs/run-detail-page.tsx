@@ -79,7 +79,7 @@ export function RunDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-semibold">
+            <h2 className="page-title">
               Run of{" "}
               <Link href={`/orgs/${org.id}/agents/${data.agent_id}`} className="hover:text-accent">
                 {data.agent_name || "agent"}

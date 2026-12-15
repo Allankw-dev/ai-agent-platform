@@ -39,7 +39,7 @@ function UsageView({ orgId, mayManage }: { orgId: string; mayManage: boolean }) 
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Usage</h2>
+        <h2 className="page-title">Usage</h2>
         <p className="text-sm text-muted-foreground">
           What this organization&apos;s agents have used, measured from real model calls, and the
           limits that keep it in check.
@@ -179,7 +179,7 @@ function History({ days }: { days: UsageDay[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Last {days.length} days</CardTitle>
+        <CardTitle>{days.length === 1 ? "Last day" : `Last ${days.length} days`}</CardTitle>
         <CardDescription>
           {number(runs)} runs, {number(tokens)} tokens, {costText}.
         </CardDescription>
@@ -190,23 +190,32 @@ function History({ days }: { days: UsageDay[] }) {
             No usage yet. Start a run and it appears here.
           </p>
         ) : (
-          <ul className="flex h-32 items-end gap-1" aria-label="Tokens used per day">
-            {days.map((day) => (
-              <li
-                key={day.day}
-                className="flex h-full min-w-0 flex-1 items-end"
-                aria-label={`${shortDate(day.day)}: ${number(total(day))} tokens, ${day.runs} runs`}
-                title={`${shortDate(day.day)}: ${number(total(day))} tokens, ${day.runs} runs`}
-              >
-                <div
-                  className="w-full rounded-t bg-primary/70"
-                  style={{
-                    height: `${Math.max(total(day) > 0 ? 4 : 0, (total(day) / peak) * 100)}%`,
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="flex h-40 items-end gap-1.5" aria-label="Tokens used per day">
+              {days.map((day) => (
+                <li
+                  key={day.day}
+                  className="group flex h-full min-w-0 max-w-12 flex-1 items-end"
+                  aria-label={`${shortDate(day.day)}: ${number(total(day))} tokens, ${day.runs} runs`}
+                  title={`${shortDate(day.day)}: ${number(total(day))} tokens, ${day.runs} runs`}
+                >
+                  <div
+                    className="w-full rounded-t-md bg-primary/70 transition-colors group-hover:bg-primary"
+                    style={{
+                      height: `${Math.max(total(day) > 0 ? 4 : 0, (total(day) / peak) * 100)}%`,
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+            <p
+              aria-hidden="true"
+              className="mt-2 flex justify-between text-xs text-muted-foreground"
+            >
+              <span>{shortDate(days[0].day)}</span>
+              {days.length > 1 && <span>{shortDate(days[days.length - 1].day)}</span>}
+            </p>
+          </>
         )}
       </CardContent>
     </Card>

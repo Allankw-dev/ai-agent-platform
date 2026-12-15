@@ -57,7 +57,7 @@ export function ApiKeysPage() {
     <div className="max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold">API keys</h2>
+          <h2 className="page-title">API keys</h2>
           <p className="text-sm text-muted-foreground">
             A key lets a program start and follow runs of your deployments. Keys act for the whole
             organization, so keep them secret and give each program its own.

@@ -39,7 +39,7 @@ export function AgentsListPage() {
     <div className="max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Agents</h2>
+          <h2 className="page-title">Agents</h2>
           <p className="text-sm text-muted-foreground">
             {agents.data
               ? `${agents.data.total} ${agents.data.total === 1 ? "agent" : "agents"}${filtering ? " match" : ""}.`

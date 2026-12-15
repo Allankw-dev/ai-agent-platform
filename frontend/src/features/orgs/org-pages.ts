@@ -41,6 +41,7 @@ export function pagesFor(
       {
         label: "Settings",
         pages: [
+          ...to("general", "General"),
           // The address keeps its old name, so saved links go on working.
           ...to("integrations", "Connections", canViewIntegrations(role)),
           ...to("members", "Members"),

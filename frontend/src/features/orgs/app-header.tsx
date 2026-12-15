@@ -15,7 +15,7 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-border/60 bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-6 sm:gap-4">
+      <div className="flex h-16 w-full items-center justify-between gap-2 px-4 sm:gap-4 md:px-6">
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <Link href="/dashboard" className="rounded-lg">
             <Brand shortOnPhone />

@@ -96,7 +96,7 @@ function ApprovalView({
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold">{data.tool_name ?? data.tool_key}</h2>
+          <h2 className="page-title">{data.tool_name ?? data.tool_key}</h2>
           <ApprovalStatusBadge status={data.status} />
         </div>
         <p className="text-sm text-muted-foreground">

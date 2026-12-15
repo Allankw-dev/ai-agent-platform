@@ -47,23 +47,27 @@ export function OrgShell({ children }: { children: React.ReactNode }) {
 
   return (
     <OrgProvider value={org}>
-      <div className="space-y-8">
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{org.name}</h1>
-            <Badge variant={org.role === "owner" ? "default" : "muted"}>
-              {ROLE_LABELS[org.role]}
-            </Badge>
-            <div className="ml-auto">
-              <QuickMenu orgId={org.id} role={org.role} />
+      <div className="md:grid md:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="space-y-4 border-border px-5 pt-6 md:sticky md:top-16 md:h-[calc(100svh-4rem)] md:space-y-6 md:overflow-y-auto md:border-r md:px-3 md:py-6">
+          <div className="flex items-start justify-between gap-3 md:block md:space-y-3 md:px-3">
+            <div className="min-w-0 space-y-1.5">
+              <h1 className="text-xl font-bold leading-tight md:text-lg">{org.name}</h1>
+              <Badge variant={org.role === "owner" ? "default" : "muted"}>
+                {ROLE_LABELS[org.role]}
+              </Badge>
             </div>
+            <QuickMenu orgId={org.id} role={org.role} />
           </div>
           <OrgNav orgId={org.id} role={org.role} waiting={pending.data ?? 0} />
+        </aside>
+        <div className="min-w-0 space-y-6 px-5 py-6 md:px-10 md:py-8">
+          <div className="space-y-2 empty:hidden">
+            <RunsStoppedBanner orgId={org.id} role={org.role} />
+            {/* On the Overview the setup guide says it, as its first step. */}
+            {pathname !== `/orgs/${org.id}` && <ConnectAiBanner orgId={org.id} role={org.role} />}
+          </div>
+          {children}
         </div>
-        <RunsStoppedBanner orgId={org.id} role={org.role} />
-        {/* On the Overview the setup guide says it, as its first step. */}
-        {pathname !== `/orgs/${org.id}` && <ConnectAiBanner orgId={org.id} role={org.role} />}
-        {children}
       </div>
     </OrgProvider>
   );

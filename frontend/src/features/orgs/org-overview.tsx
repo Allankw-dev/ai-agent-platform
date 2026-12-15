@@ -1,133 +1,244 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import { ErrorNotice } from "@/components/error-notice";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
+import { summarizeAction } from "@/features/approvals/approval-format";
 import { useCurrentOrg } from "@/features/orgs/org-context";
 import { SetupGuide } from "@/features/orgs/setup-guide";
-import { useDeleteOrganization, useRenameOrganization } from "@/lib/api/queries";
-import { canDeleteOrganization, canUpdateOrganization } from "@/lib/permissions";
-import { validateOrganizationName } from "@/lib/validation";
+import { RunStatusBadge } from "@/features/runs/run-status-badge";
+import { useAgents, useApprovals, useRuns, useUsage } from "@/lib/api/queries";
+import { formatDateTime } from "@/lib/format";
+import { canManageAgents, canViewApprovals, canViewUsage } from "@/lib/permissions";
 
-function RenameForm({ orgId, currentName }: { orgId: string; currentName: string }) {
-  const rename = useRenameOrganization(orgId);
-  const [name, setName] = useState(currentName);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+const number = (value: number) => value.toLocaleString("en");
 
-  function onSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaved(false);
-    const validation = validateOrganizationName(name);
-    setError(validation);
-    if (validation) return;
-    rename.mutate(name.trim(), { onSuccess: () => setSaved(true) });
-  }
-
+function Panel({
+  title,
+  action,
+  className,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Organization name</CardTitle>
-        <CardDescription>Shown to everyone in the organization.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} noValidate className="space-y-4">
-          <ErrorNotice error={rename.error} />
-          {saved && <Alert variant="success">Name updated.</Alert>}
-          <Field
-            id="org-name"
-            label="Name"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setSaved(false);
-            }}
-            error={error}
-          />
-          <Button
-            type="submit"
-            disabled={rename.isPending || name.trim() === currentName}
-            className="w-fit"
-          >
-            {rename.isPending ? "Saving…" : "Save"}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <section
+      aria-label={title}
+      className={`min-w-0 rounded-2xl border border-border bg-card p-5 ${className ?? ""}`}
+    >
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h3 className="font-semibold">{title}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 
-function DangerZone({ orgId, orgName }: { orgId: string; orgName: string }) {
-  const router = useRouter();
-  const remove = useDeleteOrganization(orgId);
-  const [confirmation, setConfirmation] = useState("");
+const rowLink =
+  "flex min-w-0 items-center justify-between gap-3 rounded-lg px-2 py-2 -mx-2 hover:bg-muted focus-visible:bg-muted";
 
+function Waiting({ orgId }: { orgId: string }) {
+  const approvals = useApprovals(orgId, { status: "pending", limit: 5 });
+  const items = approvals.data?.items ?? [];
   return (
-    <Card className="border-danger/40">
-      <CardHeader>
-        <CardTitle>Delete organization</CardTitle>
-        <CardDescription>
-          Permanently deletes the organization, its members, invitations and everything else in it.
-          This cannot be undone.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            remove.mutate(undefined, { onSuccess: () => router.replace("/dashboard") });
-          }}
+    <Panel
+      title="Waiting for you"
+      className={items.length > 0 ? "border-waiting/50" : undefined}
+      action={
+        <Link
+          href={`/orgs/${orgId}/approvals`}
+          className="text-sm text-muted-foreground hover:text-foreground"
         >
-          <ErrorNotice error={remove.error} />
-          <Field
-            id="confirm-delete"
-            label={`Type "${orgName}" to confirm`}
-            value={confirmation}
-            onChange={(event) => setConfirmation(event.target.value)}
-            autoComplete="off"
+          All approvals
+        </Link>
+      }
+    >
+      <ErrorNotice error={approvals.error} />
+      {approvals.isPending ? (
+        <Spinner label="Loading approvals" />
+      ) : items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Nothing is waiting. When an agent asks before it acts, it shows up here.
+        </p>
+      ) : (
+        <ul className="space-y-1">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link href={`/orgs/${orgId}/approvals/${item.id}`} className={rowLink}>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">
+                    {item.tool_name ?? item.tool_key}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {item.agent_name} · {summarizeAction(item.tool_key, item.proposed_input)}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-waiting px-3 py-1 text-xs font-medium text-waiting-foreground">
+                  Review
+                  <span className="sr-only"> {item.tool_name ?? item.tool_key}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function LatestRuns({ orgId }: { orgId: string }) {
+  const runs = useRuns(orgId, { limit: 5 });
+  const items = runs.data?.items ?? [];
+  return (
+    <Panel
+      title="Latest runs"
+      action={
+        <Link
+          href={`/orgs/${orgId}/runs`}
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          All runs
+        </Link>
+      }
+    >
+      <ErrorNotice error={runs.error} />
+      {runs.isPending ? (
+        <Spinner label="Loading runs" />
+      ) : items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No runs yet. Try an agent to see one here.</p>
+      ) : (
+        <ul className="space-y-1">
+          {items.map((run) => (
+            <li key={run.id} className="flex items-center gap-3">
+              <Link href={`/orgs/${orgId}/runs/${run.id}`} className={`${rowLink} flex-1`}>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{run.agent_name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {formatDateTime(run.created_at)}
+                  </span>
+                </span>
+              </Link>
+              <RunStatusBadge status={run.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function Today({ orgId }: { orgId: string }) {
+  const usage = useUsage(orgId, 1);
+  const data = usage.data;
+  return (
+    <Panel
+      title="Today"
+      action={
+        <Link
+          href={`/orgs/${orgId}/usage`}
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          Usage
+        </Link>
+      }
+    >
+      <ErrorNotice error={usage.error} />
+      {!data ? usage.isPending && <Spinner label="Loading usage" /> : <TodayFigures usage={data} />}
+    </Panel>
+  );
+}
+
+function TodayFigures({ usage }: { usage: NonNullable<ReturnType<typeof useUsage>["data"]> }) {
+  const { today, limits } = usage;
+  const used = today.input_tokens + today.output_tokens;
+  const quota = limits.daily_token_quota;
+  const percent = quota > 0 ? Math.min(100, Math.round((used / quota) * 100)) : 0;
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <p className="text-sm">
+          <span className="block text-2xl font-semibold tabular-nums">
+            {used > 0 && percent === 0 ? "Under 1%" : `${percent}%`}
+          </span>
+          <span className="block text-muted-foreground">
+            {number(used)} of {number(quota)} tokens
+          </span>
+        </p>
+        <div
+          role="progressbar"
+          aria-label="Tokens used today"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="h-2 w-full overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className="h-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
+            style={{ width: `${percent}%` }}
           />
-          <Button
-            type="submit"
-            variant="outline"
-            className="w-fit border-danger/60 text-danger hover:bg-danger/10"
-            disabled={confirmation !== orgName || remove.isPending}
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {today.busy_runs} of {limits.max_concurrent_runs} runs going now
+      </p>
+    </div>
+  );
+}
+
+function Agents({ orgId, canCreate }: { orgId: string; canCreate: boolean }) {
+  const agents = useAgents(orgId, { limit: 6 });
+  const items = agents.data?.items ?? [];
+  return (
+    <Panel
+      title="Agents"
+      action={
+        canCreate && (
+          <Link
+            href={`/orgs/${orgId}/agents/new`}
+            className="rounded-full bg-primary px-3 py-1 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
-            {remove.isPending ? "Deleting…" : "Delete this organization"}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+            New agent
+          </Link>
+        )
+      }
+    >
+      <ErrorNotice error={agents.error} />
+      {agents.isPending ? (
+        <Spinner label="Loading agents" />
+      ) : items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No agents yet.</p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+          {items.map((agent) => (
+            <li key={agent.id}>
+              <Link href={`/orgs/${orgId}/agents/${agent.id}`} className={rowLink}>
+                <span className="truncate text-sm font-medium">{agent.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
 export function OrgOverview() {
   const org = useCurrentOrg();
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="space-y-6">
+      <h2 className="page-title">Overview</h2>
       <SetupGuide orgId={org.id} role={org.role} />
-      <Card>
-        <CardHeader>
-          <CardTitle>Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid grid-cols-[8rem_1fr] gap-y-3 text-sm">
-            <dt className="text-muted-foreground">URL name</dt>
-            <dd>{org.slug}</dd>
-            <dt className="text-muted-foreground">Created</dt>
-            <dd>{new Date(org.created_at).toLocaleDateString()}</dd>
-            <dt className="text-muted-foreground">Organization ID</dt>
-            <dd className="break-all font-mono text-xs">{org.id}</dd>
-          </dl>
-        </CardContent>
-      </Card>
-      {canUpdateOrganization(org.role) && <RenameForm orgId={org.id} currentName={org.name} />}
-      {canDeleteOrganization(org.role) && <DangerZone orgId={org.id} orgName={org.name} />}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {canViewApprovals(org.role) && <Waiting orgId={org.id} />}
+        {canViewUsage(org.role) && <Today orgId={org.id} />}
+        <LatestRuns orgId={org.id} />
+        <Agents orgId={org.id} canCreate={canManageAgents(org.role)} />
+      </div>
     </div>
   );
 }

@@ -1,12 +1,13 @@
-import { Loader2 } from "lucide-react";
-
 import { cn } from "@/lib/utils";
 
+/** Loading: a few grey lines where the page will be, and the words for screen readers. */
 export function Spinner({ className, label = "Loading" }: { className?: string; label?: string }) {
   return (
-    <span role="status" className="inline-flex items-center gap-2 text-muted-foreground">
-      <Loader2 aria-hidden className={cn("size-4 animate-spin", className)} />
-      <span className="text-sm">{label}…</span>
-    </span>
+    <div role="status" className={cn("w-full max-w-2xl space-y-3 py-2", className)}>
+      <span className="sr-only">{label}…</span>
+      <span aria-hidden="true" className="skeleton block h-7 w-2/5" />
+      <span aria-hidden="true" className="skeleton block h-4 w-4/5" />
+      <span aria-hidden="true" className="skeleton block h-24 w-full" />
+    </div>
   );
 }

@@ -1,44 +1,102 @@
 "use client";
 
-import { useEffect, useRef, useState, ViewTransition } from "react";
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Menu, X } from "lucide-react";
+import {
+  Bot,
+  CalendarClock,
+  Gauge,
+  History,
+  House,
+  KeyRound,
+  Menu,
+  Play,
+  Plug,
+  Rocket,
+  Settings2,
+  ShieldCheck,
+  Users,
+  Webhook,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { pagesFor, type Group, type Page } from "@/features/orgs/org-pages";
 import type { OrgRole } from "@/lib/api/types";
+import { useDisclosure } from "@/lib/use-disclosure";
 import { cn } from "@/lib/utils";
 
 type Props = { orgId: string; role: OrgRole; waiting: number };
 
-/** The organization's menu: a bar on a computer, one button on a phone. */
+const ICONS: Record<string, LucideIcon> = {
+  Overview: House,
+  Agents: Bot,
+  Runs: Play,
+  Approvals: ShieldCheck,
+  Activity: History,
+  Deployments: Rocket,
+  Schedules: CalendarClock,
+  Webhooks: Webhook,
+  General: Settings2,
+  Connections: Plug,
+  Members: Users,
+  "Usage and limits": Gauge,
+  "API keys": KeyRound,
+};
+
+/** The organization's menu: every page down the side on a computer, one button on a phone. */
 export function OrgNav({ orgId, role, waiting }: Props) {
   const pathname = usePathname();
   const { main, groups } = pagesFor(orgId, role, waiting);
   const isCurrent = (page: Page) =>
     pathname === page.href || (!page.exact && pathname.startsWith(`${page.href}/`));
+  const list = (pages: Page[]) => (
+    <ul className="space-y-0.5">
+      {pages.map((page) => {
+        const Icon = ICONS[page.label] ?? House;
+        const active = isCurrent(page);
+        return (
+          <li key={page.href}>
+            <Link
+              href={page.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex min-h-10 items-center gap-3 rounded-xl px-3 text-[0.95rem] transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active
+                  ? "font-semibold text-foreground"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+              )}
+            >
+              {active && <Highlight />}
+              <Icon aria-hidden="true" className="relative size-[1.1rem] shrink-0" />
+              <span className="relative">
+                {page.label}
+                <Waiting count={page.count} />
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <>
-      <nav
-        aria-label="Organization"
-        className="hidden flex-wrap gap-x-1 border-b border-border md:flex"
-      >
-        {main.map((page) => (
-          <Link
-            key={page.href}
-            href={page.href}
-            aria-current={isCurrent(page) ? "page" : undefined}
-            className={barItem(isCurrent(page))}
-          >
-            {page.label}
-            <Waiting count={page.count} />
-            {isCurrent(page) && <Underline />}
-          </Link>
-        ))}
+      <nav aria-label="Organization" className="hidden space-y-6 md:block">
+        {list(main)}
         {groups.map((group) => (
-          <GroupMenu key={group.label} group={group} isCurrent={isCurrent} />
+          <section key={group.label} aria-labelledby={`nav-${group.label}`}>
+            <h2
+              id={`nav-${group.label}`}
+              className="mb-1.5 px-3 text-sm font-medium text-muted-foreground"
+            >
+              {group.label}
+            </h2>
+            {list(group.pages)}
+          </section>
         ))}
       </nav>
       <PhoneMenu main={main} groups={groups} waiting={waiting} isCurrent={isCurrent} />
@@ -46,18 +104,11 @@ export function OrgNav({ orgId, role, waiting }: Props) {
   );
 }
 
-const barItem = (active: boolean) =>
-  cn(
-    "relative px-3 py-2.5 text-[0.95rem] transition-colors",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
-  );
-
-/** One line for the whole bar: it slides from the last page's tab to this one. */
-function Underline() {
+/** One highlight for the whole menu: it slides from the last page to this one. */
+function Highlight() {
   return (
     <ViewTransition name="org-tab" share="glide" default="none">
-      <span className="absolute inset-x-2 -bottom-px h-[3px] rounded-full bg-foreground" />
+      <span aria-hidden="true" className="absolute inset-0 rounded-xl bg-muted" />
     </ViewTransition>
   );
 }
@@ -74,71 +125,6 @@ function Waiting({ count }: { count?: number }) {
       </span>{" "}
       <span className="sr-only">({count} waiting)</span>
     </>
-  );
-}
-
-/** Open or closed, and closed again by Escape (back to the button) or by pressing elsewhere. */
-function useDisclosure() {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    const onPress = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPress);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPress);
-    };
-  }, [open]);
-
-  return { open, box, button, toggle: () => setOpen((now) => !now), close: () => setOpen(false) };
-}
-
-function GroupMenu({ group, isCurrent }: { group: Group; isCurrent: (page: Page) => boolean }) {
-  const { open, box, button, toggle, close } = useDisclosure();
-  const current = group.pages.find(isCurrent);
-  return (
-    <div ref={box} className="relative flex">
-      <button
-        ref={button}
-        type="button"
-        aria-expanded={open}
-        onClick={toggle}
-        className={cn("inline-flex items-center gap-1", barItem(current !== undefined))}
-      >
-        {group.label}
-        {current && (
-          <>
-            {" "}
-            <span className="sr-only">(current page: {current.label})</span>
-          </>
-        )}
-        <ChevronDown
-          aria-hidden="true"
-          className={cn("size-4 transition-transform", open && "rotate-180")}
-        />
-        {current && <Underline />}
-      </button>
-      {open && (
-        <ul className="pop absolute left-0 top-full z-10 mt-2 min-w-52 rounded-2xl border border-border bg-card p-1.5 shadow-xl">
-          {group.pages.map((page) => (
-            <li key={page.href}>
-              <MenuLink page={page} active={isCurrent(page)} onChoose={close} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 

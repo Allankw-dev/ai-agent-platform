@@ -59,7 +59,7 @@ export function DeploymentDetailPage() {
           ← Deployments
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-xl font-semibold">{d.name}</h2>
+          <h2 className="page-title">{d.name}</h2>
           <DeploymentStatusBadge status={d.status} />
         </div>
         <p className="text-sm text-muted-foreground">

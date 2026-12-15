@@ -31,10 +31,18 @@ export function QuickMenu({ orgId, role }: Props) {
 
   return (
     <>
-      <Button ref={button} variant="secondary" size="sm" onClick={() => setOpen(true)}>
+      <Button
+        ref={button}
+        variant="secondary"
+        size="sm"
+        className="md:w-full md:justify-start"
+        onClick={() => setOpen(true)}
+      >
         <Search aria-hidden="true" className="size-4" />
         Go to
-        <kbd className="hidden font-sans text-xs text-muted-foreground lg:inline">Ctrl K</kbd>
+        <kbd className="ml-auto hidden font-sans text-xs text-muted-foreground lg:inline">
+          Ctrl K
+        </kbd>
       </Button>
       {open && (
         <Finder

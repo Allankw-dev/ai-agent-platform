@@ -271,5 +271,67 @@ a:focus-visible .brand-arm {
   ::view-transition-new(*) {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ---------- Page structure ---------- */
+.page-title {
+  font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+  font-weight: 720;
+  font-stretch: 115%;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+.skeleton {
+  border-radius: 0.6rem;
+  background: linear-gradient(90deg, var(--muted) 30%, var(--card) 50%, var(--muted) 70%) 0 0 / 300%
+    100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* A run's steps: a line with a dot per step, coloured by how it went. */
+.timeline {
+  position: relative;
+  margin-left: 0.5rem;
+  border-left: 2px solid var(--border);
+}
+.timeline-step {
+  position: relative;
+  padding: 0 0 1.5rem 1.5rem;
+}
+.timeline-step::before {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  left: -0.5rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 3px solid var(--card);
+  border-radius: 99px;
+  background: var(--muted-foreground);
+}
+.timeline-step[data-status="succeeded"]::before {
+  background: var(--success);
+}
+.timeline-step[data-status="failed"]::before {
+  background: var(--danger);
+}
+.timeline-step[data-status="awaiting_approval"]::before {
+  background: var(--waiting);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--waiting) 30%, transparent);
+}
+.timeline-step[data-status="running"]::before {
+  background: var(--accent);
+  animation: beat 1.2s ease-in-out infinite;
+}
+@keyframes beat {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent);
   }
 }

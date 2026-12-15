@@ -76,7 +76,7 @@ export function AgentCreatePage() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Create an agent</h2>
+      <h2 className="page-title">Create an agent</h2>
       <AgentForm
         mode="create"
         orgId={org.id}

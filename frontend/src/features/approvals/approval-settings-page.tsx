@@ -68,7 +68,7 @@ function Loader({ orgId }: { orgId: string }) {
       >
         ← All approvals
       </Link>
-      <h2 className="text-lg font-semibold">Approval settings</h2>
+      <h2 className="page-title">Approval settings</h2>
       <ErrorNotice error={error} />
       {!error && (!settings.data || !integrations.data) && (
         <Spinner label="Loading approval settings" />

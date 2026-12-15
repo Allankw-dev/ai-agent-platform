@@ -32,6 +32,14 @@ One typeface, Mona Sans: wide for headings, normal for everything else.
 - An approval opened from the list shows at once from what the list has, while the latest is fetched.
   The server still decides whether it can be approved.
 - The requests on the home page are made up, and the page says so.
+- **Layout.** On a computer the organization menu is a side column with icons, grouped (Automate,
+  Settings), with the waiting count on Approvals; on a phone it is the Menu button. The Overview is
+  a dashboard: what is waiting, today's use against the limit, the latest runs and the agents.
+  Renaming and deleting the organization live on Settings > General.
+- **One main action per page.** Rarely used or risky actions (Disable, Duplicate, Delete on an agent)
+  sit under **More actions**; Delete still asks to be confirmed.
+- **Loading** shows grey placeholder bars, not a spinner. A run's steps are a timeline whose dot
+  says how each ended; amber only for the step waiting for a person.
 
 ## Security headers
 `THEME_SCRIPT` is an inline script, which the page policy allows (see `docs/security.md`). If a nonce is

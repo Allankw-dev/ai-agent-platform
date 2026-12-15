@@ -50,7 +50,7 @@ function ApprovalsList({ orgId, mayDecide }: { orgId: string; mayDecide: boolean
     <div className="max-w-4xl space-y-6">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Approvals</h2>
+          <h2 className="page-title">Approvals</h2>
           {mayDecide && (
             <Link
               href={`/orgs/${orgId}/approvals/settings`}
