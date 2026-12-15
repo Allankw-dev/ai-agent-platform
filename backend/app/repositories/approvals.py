@@ -182,6 +182,18 @@ async def decide(
     return True
 
 
+async def anything_to_sweep(session: AsyncSession, org_id: uuid.UUID) -> bool:
+    """Whether `expire_due` or `cancel_orphaned` would change anything. A plain read."""
+    due = or_(
+        Approval.expires_at <= func.now(),  # NULL (never expires) is not due
+        exists().where(AgentRun.id == Approval.run_id, AgentRun.status.in_(TERMINAL_RUN_STATUSES)),
+    )
+    found = exists().where(
+        Approval.org_id == org_id, Approval.status == ApprovalStatus.PENDING, due
+    )
+    return bool(await session.scalar(select(found)))
+
+
 async def expire_due(session: AsyncSession, org_id: uuid.UUID) -> list[tuple[uuid.UUID, uuid.UUID]]:
     """Mark pending approvals past their expiry as expired. Returns (approval_id, run_id)."""
     result = await session.execute(

@@ -112,7 +112,7 @@ async def api(runtime_url: str, engine: Engine) -> AsyncIterator["Api"]:
 
     from app.api.deps import get_auth_server, get_token_verifier
     from app.core.security import TokenVerifier
-    from app.db.session import get_session
+    from app.db.session import dispose_side_engines, get_session
     from app.main import app
     from tests.auth_helpers import AUDIENCE, ISSUER, StaticKeys, new_key
     from tests.integration.api_helpers import Api
@@ -134,6 +134,7 @@ async def api(runtime_url: str, engine: Engine) -> AsyncIterator["Api"]:
         app.dependency_overrides[get_auth_server] = lambda: api_driver.auth_server
         yield api_driver
     app.dependency_overrides.clear()
+    await dispose_side_engines()
     await runtime_engine.dispose()
 
 

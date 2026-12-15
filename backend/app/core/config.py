@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://agent_app:agent_app@localhost:5432/agentplatform"
     # Migrations connection: owner role, used only by Alembic.
     migration_database_url: str = "postgresql+psycopg://app:app@localhost:5432/agentplatform"
+    # Connections each API process keeps open. Connections above the pool size are closed when
+    # returned, so a pool smaller than a busy process's need reconnects all the time.
+    db_pool_size: int = Field(default=10, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
     redis_url: str = "redis://localhost:6379/0"
 
     cors_origins: list[str] = ["http://localhost:3000"]
