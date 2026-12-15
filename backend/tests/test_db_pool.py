@@ -37,3 +37,16 @@ def test_by_default_a_busy_process_keeps_more_than_five(fresh_engine: None) -> N
     pool = get_engine().pool
     assert isinstance(pool, QueuePool)
     assert pool.size() >= 10
+
+
+async def test_a_task_reuses_its_connections() -> None:
+    """A worker task records every step in a short session of its own. Each one used to open a new
+    connection (a new database process and a slow password check), which cost the database more
+    CPU under load than all its queries together."""
+    from app.db.session import side_sessions, standalone_sessionmaker
+
+    async with standalone_sessionmaker() as maker:
+        engine = maker.kw["bind"]
+        assert isinstance(engine.pool, QueuePool)
+        # Its pool never makes anyone wait, so tidying work may share it instead of a second pool.
+        assert side_sessions(maker()).kw["bind"] is engine

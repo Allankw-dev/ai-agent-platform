@@ -19,6 +19,9 @@ x-backend: &backend
     GEMINI_API_KEY: load-test-not-a-real-key
     GEMINI_BASE_URL: http://fakes:9999/v1beta
     SHARE_PLATFORM_AI_KEY: "true"
+    # The fake AI has no quota. The real limit (4 calls at once on the shared key by default) is a
+    # setting chosen for the Gemini plan; here the test measures Ackgate itself.
+    PROVIDER_MAX_CONCURRENT_CALLS: '{"gemini": 64}'
     LOG_LEVEL: warning
     # Made fresh for each load test and never written down (see docs/launch-testing.md).
     CREDENTIAL_ENCRYPTION_KEY: ${LOAD_CREDENTIAL_KEY:?set LOAD_CREDENTIAL_KEY to a fresh key first}
