@@ -114,6 +114,14 @@ class Settings(BaseSettings):
     api_key_default_rate_limit_per_minute: int = Field(default=60, ge=1)
     api_key_max_rate_limit_per_minute: int = Field(default=1200, ge=1)
 
+    # Requests per minute one signed-in person may make, counted in Redis by account, before the
+    # database is touched. The web app makes a few per page and polls what is waiting, so a busy
+    # person stays far below this; a script that loops does not.
+    user_rate_limit_per_minute: int = Field(default=300, ge=60, le=6000)
+    # The largest request body the API reads at all. The biggest real one, an agent version, is a
+    # few tens of KB; webhooks have their own smaller limit.
+    max_request_body_bytes: int = Field(default=1_048_576, ge=65_536, le=8_388_608)
+
     # Schedules (Phase 6C): how often the scheduler looks for schedules that are due, the shortest
     # allowed time between two runs of one schedule, and how many schedules an organization may
     # have.

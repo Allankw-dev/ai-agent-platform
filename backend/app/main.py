@@ -15,6 +15,7 @@ from app.core.errors import (
     http_exception_handler,
     validation_error_handler,
 )
+from app.core.http_guard import HttpGuard
 from app.core.logging import configure_logging
 from app.core.observability import setup_api
 from app.db.session import get_engine
@@ -43,6 +44,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # Added first, so CORS wraps it: a refused request still carries the header the browser needs
+    # to show the web app why.
+    app.add_middleware(HttpGuard, max_body_bytes=settings.max_request_body_bytes)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

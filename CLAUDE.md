@@ -72,6 +72,9 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - The Activity page shows chosen fields of the audit log (`services/activity.py`): never pass an entry's
   `details`, an email address or an IP address through. A new audit action needs a sentence there (see
   `docs/activity.md`; a test fails without one).
+- Every request passes `core/http_guard.py` (size limit, browser headers) and every signed-in one is counted
+  per person (`get_limited_claims`); web pages get the policy in `lib/security-headers.ts`. A new place the
+  browser must talk to goes in that policy, or the browser tests fail. See `docs/security.md`.
 - Every write endpoint must reach `audit.record` (`tests/test_audit_coverage.py` enforces it).
 - Tools that need no approval must be **read-only**: crash recovery runs an interrupted one again.
   Anything that changes something outside must need approval (be `is_sensitive`), so it is never

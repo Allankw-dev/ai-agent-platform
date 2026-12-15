@@ -13,6 +13,7 @@ from app.core.auth_server import AuthServer, SupabaseAuthServer
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.permissions import Permission, has_permission
+from app.core.rate_limit import RateLimiter, get_rate_limiter
 from app.core.security import AuthClaims, TokenVerifier
 from app.db.session import get_session
 from app.db.tenancy import use_tenant
@@ -63,8 +64,29 @@ def get_claims(
     return verifier.verify(credentials.credentials)
 
 
-async def get_current_user(
+async def get_limited_claims(
     claims: Annotated[AuthClaims, Depends(get_claims)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+) -> AuthClaims:
+    """Counts a signed-in person's request, by account, before the database is touched.
+
+    Only a valid token is counted, so nobody can use up someone else's allowance.
+    """
+    decision = await limiter.hit(
+        f"user:{claims.user_id}", get_settings().user_rate_limit_per_minute
+    )
+    if not decision.allowed:
+        raise ApiError(
+            429,
+            "rate_limited",
+            "Too many requests. Wait a moment and try again.",
+            headers={"Retry-After": str(decision.retry_after)},
+        )
+    return claims
+
+
+async def get_current_user(
+    claims: Annotated[AuthClaims, Depends(get_limited_claims)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> User:
     return await auth_service.get_or_provision_user(session, claims)

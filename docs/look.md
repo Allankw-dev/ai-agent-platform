@@ -33,5 +33,6 @@ One typeface, Mona Sans: wide for headings, normal for everything else.
   The server still decides whether it can be approved.
 - The requests on the home page are made up, and the page says so.
 
-## If browser security headers are added
-`THEME_SCRIPT` is written into every page, so a Content Security Policy must allow it by its hash.
+## Security headers
+`THEME_SCRIPT` is an inline script, which the page policy allows (see `docs/security.md`). If a nonce is
+ever added, this script needs it too.
