@@ -47,6 +47,27 @@ export function formatDateTimeInZone(iso: string, timeZone: string): string {
   }
 }
 
+/**
+ * A moment kept in UTC, also on the viewer's own clock: "12:00 AM UTC (3:00 AM your time)".
+ * The brackets are left out when the viewer's clock shows the same time, or its zone is unknown.
+ */
+export function utcAndLocalTime(
+  iso: string,
+  viewerZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+): string {
+  const date = new Date(iso);
+  const time = (timeZone: string) =>
+    date.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone });
+  const utc = time("UTC");
+  let local: string;
+  try {
+    local = time(viewerZone);
+  } catch {
+    return `${utc} UTC`;
+  }
+  return local === utc ? `${utc} UTC` : `${utc} UTC (${local} your time)`;
+}
+
 /** "0.4 s", "12.3 s", "2 min 5 s". Returns "" when the run has not both started and finished. */
 export function formatDuration(startIso: string | null, endIso: string | null): string {
   if (!startIso || !endIso) return "";

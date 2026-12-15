@@ -17,6 +17,15 @@ import {
 } from "@/features/usage/limits-form-model";
 import { useResetOrgLimits, useSaveOrgLimits } from "@/lib/api/queries";
 import type { OrgLimits } from "@/lib/api/types";
+import { utcAndLocalTime } from "@/lib/format";
+
+/** The coming midnight in UTC, when the daily quota starts again. */
+function nextUtcMidnight(): string {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
+  ).toISOString();
+}
 
 const DANGER = "border-danger/40 text-danger hover:bg-danger/10";
 
@@ -89,7 +98,7 @@ export function LimitsForm({ orgId, limits }: { orgId: string; limits: OrgLimits
               value={values.dailyTokenQuota}
               onChange={change("dailyTokenQuota")}
               error={errors.dailyTokenQuota}
-              hint="Resets at midnight UTC."
+              hint={`Resets at ${utcAndLocalTime(nextUtcMidnight())}.`}
             />
             <Field
               id="limit-daily-cost"
