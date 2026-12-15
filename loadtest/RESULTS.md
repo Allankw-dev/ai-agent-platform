@@ -34,3 +34,12 @@ waited for it. The load stack now allows 64 for the fake AI; the real value is c
 Gemini plan at hosting.
 Why the database was busy: each worker step opened a new connection (new process + password
 check). Worker tasks now keep a small pool of their own (TASK_POOL_SIZE).
+
+## diag2 (worker fix merged, owner's run, 200 people, 15 min, API 4, worker 12, AI limit 64)
+61,671 req, 4 failed (0.01%); pages p95 0.35-0.47 s (p50 0.04-0.08 s); saves p95 reject 0.77 s, start 0.80 s
+run wait to start p50 0.14 s, p95 0.91 s (was 42/54 s); run total p50 2.6 s, p95 3.8 s
+2,264 succeeded, 30 awaiting approval; lost 0, double 0, quota overruns 0
+Note: a leftover load generator from a stopped 2-hour test was still running (its tokens were no
+longer valid after the restart, but each request still cost the API a token check). A second
+diag2 run straight after measured pages p95 1.3-1.9 s with the same leftover; not used.
+run.ps1 now removes leftovers before each test.

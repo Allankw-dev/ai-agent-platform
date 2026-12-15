@@ -1,0 +1,11 @@
+# Used with compose.yml by crash.ps1: the database keeps its files on a volume, so a killed
+# database comes back with its data (in compose.yml it lives in memory and would start empty).
+services:
+  db:
+    tmpfs: !reset []
+    volumes:
+      - crash-db:/var/lib/postgresql/data
+      - ../infrastructure/docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+
+volumes:
+  crash-db:
