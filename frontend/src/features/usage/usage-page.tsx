@@ -8,6 +8,7 @@ import { LimitsForm, LimitsSummary } from "@/features/usage/limits-form";
 import { RunStopCard } from "@/features/usage/run-stop-card";
 import { useUsage } from "@/lib/api/queries";
 import type { Usage, UsageDay } from "@/lib/api/types";
+import { utcAndLocalTime } from "@/lib/format";
 import { canManageLimits, canViewUsage } from "@/lib/permissions";
 
 const number = (value: number) => value.toLocaleString("en");
@@ -97,16 +98,12 @@ function Bar({
 function Today({ usage }: { usage: Usage }) {
   const { today, limits } = usage;
   const used = total(today);
-  const resets = new Date(today.resets_at).toLocaleTimeString("en", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
+  const resets = utcAndLocalTime(today.resets_at);
   return (
     <Card>
       <CardHeader>
         <CardTitle>Today</CardTitle>
-        <CardDescription>The daily quota resets at {resets} UTC.</CardDescription>
+        <CardDescription>The daily quota resets at {resets}.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="space-y-2">

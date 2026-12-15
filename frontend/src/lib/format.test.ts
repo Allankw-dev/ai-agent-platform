@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   formatDateTimeInZone,
+  utcAndLocalTime,
   formatCost,
   formatDateTime,
   formatDuration,
@@ -114,5 +115,21 @@ describe("formatDateTimeInZone", () => {
   it("falls back to the viewer's zone for an unknown zone, and is empty for a bad time", () => {
     expect(formatDateTimeInZone("2026-12-07T06:00:00Z", "Mars/Olympus")).not.toBe("");
     expect(formatDateTimeInZone("not a date", "UTC")).toBe("");
+  });
+});
+
+describe("utcAndLocalTime", () => {
+  const midnight = "2026-11-26T00:00:00Z";
+
+  it("adds the viewer's own clock time, so Nairobi sees 3 AM", () => {
+    expect(utcAndLocalTime(midnight, "Africa/Nairobi")).toBe("12:00 AM UTC (3:00 AM your time)");
+  });
+
+  it("leaves the brackets out when the viewer is on UTC anyway", () => {
+    expect(utcAndLocalTime(midnight, "UTC")).toBe("12:00 AM UTC");
+  });
+
+  it("falls back to UTC alone for a zone the browser does not know", () => {
+    expect(utcAndLocalTime(midnight, "Not/AZone")).toBe("12:00 AM UTC");
   });
 });
