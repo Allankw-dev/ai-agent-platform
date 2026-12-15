@@ -29,6 +29,8 @@ $env:WORKER_CONCURRENCY = "$WorkerConcurrency"
 
 Write-Host "1/4 Starting a fresh load stack (API processes: $ApiWorkers, worker slots: $WorkerConcurrency)..."
 docker compose -f $compose down -v *> $null
+# A test stopped with Ctrl+C leaves its simulated people running: they would load this test too.
+docker ps -aq --filter 'label=com.docker.compose.project=ackgate-load' | ForEach-Object { docker rm -f $_ *> $null }
 docker compose -f $compose up -d --build *> "loadtest/results/$Name-build.txt"
 if ($LASTEXITCODE -ne 0) { throw "The stack did not start: see loadtest/results/$Name-build.txt" }
 $deadline = (Get-Date).AddMinutes(5)

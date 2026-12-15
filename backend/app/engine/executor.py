@@ -42,7 +42,7 @@ from app.engine.graph import (
     state_from_progress,
 )
 from app.engine.limits import EffectiveLimits, effective_limits
-from app.engine.liveness import Heartbeat
+from app.engine.liveness import Heartbeat, announce
 from app.engine.llm import LLMClient, LLMError
 from app.engine.recorder import RunRecorder, RunSuperseded
 from app.engine.recovery import Dispatch, Verdict, recover_run
@@ -60,6 +60,11 @@ log = structlog.get_logger()
 
 BAD_CHECKPOINT = "The saved state of this run could not be used, so it could not continue."
 INTERNAL_ERROR = "An internal error stopped this run."
+
+
+class CouldNotStart(Exception):
+    """The run could not even be claimed (most likely the database failed first). Nothing has
+    happened, so the task is simply tried again: claiming is one statement, never done twice."""
 
 
 def system_prompt(version: AgentVersion) -> str:
@@ -227,14 +232,21 @@ async def _execute(
     attempt = 1
     try:
         async with maker() as session:
-            await use_tenant(session, org_id=org_id)
-            resume_claim = None
-            if resume:
-                resume_claim = await run_repo.claim_for_resume(session, org_id, run_id)
-                claimed = resume_claim is not None
-            else:
-                claimed = await run_repo.claim(session, run_id)
-            await session.commit()
+            try:
+                await use_tenant(session, org_id=org_id)
+                resume_claim = None
+                if resume:
+                    resume_claim = await run_repo.claim_for_resume(session, org_id, run_id)
+                    claimed = resume_claim is not None
+                else:
+                    claimed = await run_repo.claim(session, run_id)
+                await session.commit()
+            except Exception as exc:
+                # Listed too, for the one case where the claim was saved but the reply was lost:
+                # then the run is 'running' with no worker, and the sweep must find it.
+                if settings.redis_url:
+                    await announce(settings.redis_url, org_id, run_id)
+                raise CouldNotStart from exc
             run = await run_repo.get(session, org_id, run_id)
             if run is None:
                 log.warning("engine.run_missing")
@@ -444,6 +456,9 @@ async def _execute(
                 error=failure_message(outcome, state, limits),
                 error_code=state.get("error_code"),
             )
+    except CouldNotStart:
+        log.warning("engine.could_not_start")
+        raise
     except RunSuperseded:
         # Another worker has taken this run over: it is theirs now, so leave it exactly as it is.
         log.warning("engine.superseded", attempt=attempt)
@@ -455,5 +470,9 @@ async def _execute(
             )
         except Exception:
             log.exception("engine.run_close_failed")
+            # The run is left open with no worker (often the database is what failed). List it as
+            # active again, so the scheduler's sweep finds it once it goes quiet and takes it over.
+            if settings.redis_url:
+                await announce(settings.redis_url, org_id, run_id)
     finally:
         structlog.contextvars.unbind_contextvars("run_id", "org_id")
