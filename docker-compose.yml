@@ -126,6 +126,8 @@ services:
       # From your .env (Compose reads it automatically). Both are safe to expose to the browser.
       NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
+      # The public address search engines and link previews use (empty: localhost).
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
       # How often to look for changed files. Uses some CPU; 0 switches it off (fine on Linux).
       WATCH_POLL_MS: ${WATCH_POLL_MS:-1000}
     ports:

@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AppMain } from "@/components/app-main";
 import { Spinner } from "@/components/ui/spinner";
 import { RequireAuth } from "@/features/auth/require-auth";
 import { AppHeader } from "@/features/orgs/app-header";
+
+// Signed-in pages are private: never in search results, and nothing to follow from them.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
