@@ -70,7 +70,7 @@ export function ScheduleDetailPage() {
           ← Schedules
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-xl font-semibold">{s.name}</h2>
+          <h2 className="page-title">{s.name}</h2>
           <Badge variant={s.enabled ? "success" : "muted"}>{s.enabled ? "On" : "Off"}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">

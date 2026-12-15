@@ -45,7 +45,7 @@ export function RunsListPage() {
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Runs</h2>
+        <h2 className="page-title">Runs</h2>
         <p className="text-sm text-muted-foreground">
           {runs.data
             ? `${runs.data.total} ${runs.data.total === 1 ? "run" : "runs"}${filtering ? " match" : ""}, newest first.`

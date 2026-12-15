@@ -63,6 +63,11 @@ beforeEach(() => {
   nav.params = { orgId: "org-1", agentId: "agent-1" };
 });
 
+/** Opens the menu that holds the less common actions. */
+async function more() {
+  await userEvent.setup().click(await screen.findByRole("button", { name: "More actions" }));
+}
+
 describe("AgentDetailPage", () => {
   it("shows which tools may be tried again", async () => {
     const tool = { ...v2.tools[0]!, requires_approval: false, max_attempts: 3 };
@@ -104,6 +109,7 @@ describe("AgentDetailPage", () => {
       "href",
       "/orgs/org-1/agents/agent-1/edit",
     );
+    await more();
     for (const name of ["Disable", "Duplicate", "Delete"]) {
       expect(screen.getByRole("button", { name })).toBeEnabled();
     }
@@ -134,7 +140,7 @@ describe("AgentDetailPage", () => {
     await screen.findByRole("heading", { name: "Math helper" });
     expect(screen.queryByRole("button", { name: "Run agent" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
-    for (const name of ["Disable", "Activate", "Enable", "Duplicate", "Delete"]) {
+    for (const name of ["More actions", "Disable", "Activate", "Enable", "Duplicate", "Delete"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     await screen.findByText("Version history");
@@ -149,7 +155,8 @@ describe("AgentDetailPage", () => {
   ] as const)("a %s agent offers “%s”, which sets it to %s", async (status, label, next) => {
     routes({ [`PATCH ${AGENT}`]: agent({ status: next }) }, agent({ status }));
     renderPage("owner");
-    await userEvent.setup().click(await screen.findByRole("button", { name: label }));
+    await more();
+    await userEvent.setup().click(screen.getByRole("button", { name: label }));
     await waitFor(() => expect(callsTo("PATCH", AGENT)).toHaveLength(1));
     expect(callsTo("PATCH", AGENT)[0][1]).toMatchObject({ body: { status: next } });
   });
@@ -157,7 +164,8 @@ describe("AgentDetailPage", () => {
   it("duplicates the agent and opens the copy", async () => {
     routes({ [`POST ${AGENT}/duplicate`]: agent({ id: "copy-1", name: "Copy of Math helper" }) });
     renderPage("owner");
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Duplicate" }));
+    await more();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Duplicate" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/orgs/org-1/agents/copy-1"));
     expect(callsTo("POST", `${AGENT}/duplicate`)[0][1]).toMatchObject({ body: {} });
   });
@@ -166,7 +174,8 @@ describe("AgentDetailPage", () => {
     routes({ [`DELETE ${AGENT}`]: undefined });
     renderPage("owner");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await more();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(callsTo("DELETE", AGENT)).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Confirm delete" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/orgs/org-1/agents"));
@@ -177,7 +186,8 @@ describe("AgentDetailPage", () => {
     routes();
     renderPage("owner");
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await more();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("button", { name: "Confirm delete" })).not.toBeInTheDocument();
     expect(callsTo("DELETE", AGENT)).toHaveLength(0);
@@ -188,7 +198,8 @@ describe("AgentDetailPage", () => {
       [`PATCH ${AGENT}`]: apiError(403, "forbidden", "You do not have permission to do that."),
     });
     renderPage("owner");
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Disable" }));
+    await more();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Disable" }));
     expect(await screen.findByText("You do not have permission to do that.")).toBeInTheDocument();
   });
 

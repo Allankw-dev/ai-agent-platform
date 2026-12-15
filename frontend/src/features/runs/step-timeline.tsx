@@ -36,13 +36,13 @@ export function StepTimeline({ steps }: { steps: RunStepRead[] }) {
     return <p className="text-sm text-muted-foreground">No steps yet.</p>;
   }
   return (
-    <ol className="space-y-3">
+    <ol className="timeline">
       {steps.map((step) => {
         const summary = summarize(step);
         const duration = formatDuration(step.started_at, step.finished_at);
         const tokens = step.input_tokens + step.output_tokens;
         return (
-          <li key={step.id} className="rounded-lg border border-border bg-background/40 p-4">
+          <li key={step.id} data-status={step.status} className="timeline-step">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-xs text-muted-foreground">Step {step.sequence + 1}</span>
               <span className="text-sm font-medium">{TYPE_LABELS[step.step_type]}</span>

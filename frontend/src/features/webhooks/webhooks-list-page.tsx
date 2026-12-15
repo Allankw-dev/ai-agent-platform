@@ -35,7 +35,7 @@ export function WebhooksListPage() {
     <div className="max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Webhooks</h2>
+          <h2 className="page-title">Webhooks</h2>
           <p className="text-sm text-muted-foreground">
             A webhook gives a deployment a public address. Another system sends it signed events,
             and each one starts a run. Unsigned, stale or repeated events start nothing.

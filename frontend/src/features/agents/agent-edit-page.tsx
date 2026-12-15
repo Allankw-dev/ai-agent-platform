@@ -75,7 +75,7 @@ export function AgentEditPage() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Edit {agent.data.name}</h2>
+      <h2 className="page-title">Edit {agent.data.name}</h2>
       {/* Keyed by version so the form restarts from the saved values after a rollback elsewhere. */}
       <EditForm
         key={`${agent.data.id}:${agent.data.current_version?.id ?? "none"}`}

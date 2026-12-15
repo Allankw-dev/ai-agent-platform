@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { AppMain } from "@/components/app-main";
 import { Spinner } from "@/components/ui/spinner";
 import { RequireAuth } from "@/features/auth/require-auth";
 import { AppHeader } from "@/features/orgs/app-header";
@@ -16,7 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     >
       <RequireAuth>
         <AppHeader />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
+        <AppMain>{children}</AppMain>
       </RequireAuth>
     </Suspense>
   );

@@ -36,7 +36,7 @@ export function DeploymentsListPage() {
     <div className="max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Deployments</h2>
+          <h2 className="page-title">Deployments</h2>
           <p className="text-sm text-muted-foreground">
             A deployment runs one fixed version of an agent under a stable name, so editing the
             agent never changes it until you publish.

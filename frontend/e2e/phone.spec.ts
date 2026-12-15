@@ -214,6 +214,7 @@ const PAGES = [
   "/webhooks",
   "/webhooks/wh-1",
   "/integrations",
+  "/general",
   "/members",
   "/usage",
   "/api-keys",
@@ -259,7 +260,7 @@ test("the phone menu reaches every page", async ({ page }) => {
   await page.goto("/orgs/org-1");
   await page.getByRole("button", { name: "Menu (1 waiting)" }).click();
   const menu = page.getByRole("navigation", { name: "Menu" });
-  await expect(menu.getByRole("link")).toHaveCount(12);
+  await expect(menu.getByRole("link")).toHaveCount(13);
   await menu.getByRole("link", { name: "Connections" }).click();
   await expect(page).toHaveURL(/\/integrations$/);
   await expect(menu).toHaveCount(0);

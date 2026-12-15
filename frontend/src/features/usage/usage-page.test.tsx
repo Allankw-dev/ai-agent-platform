@@ -172,6 +172,11 @@ describe("history and agents", () => {
     expect(within(chart).getAllByRole("listitem")).toHaveLength(30);
     expect(within(chart).getByLabelText("Nov 30: 1,200 tokens, 3 runs")).toBeInTheDocument();
   });
+  it("says one day, not one days, for an organization that is a day old", async () => {
+    routeApi({ [USAGE]: usage({ days: days({ runs: 1, input_tokens: 5 }, 1) }) });
+    renderAs("owner");
+    expect(await screen.findByText("Last day")).toBeInTheDocument();
+  });
 
   it("says plainly when there is no usage yet, and has no agent table", async () => {
     routeApi({

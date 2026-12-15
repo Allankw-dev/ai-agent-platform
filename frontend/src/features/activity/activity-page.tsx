@@ -77,7 +77,7 @@ function ActivityList({ orgId }: { orgId: string }) {
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Activity</h2>
+        <h2 className="page-title">Activity</h2>
         <p className="text-sm text-muted-foreground">
           What your agents did, and who allowed it. Nobody can edit or delete this record.
         </p>

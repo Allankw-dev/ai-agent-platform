@@ -78,7 +78,7 @@ export function WebhookDetailPage() {
           ← Webhooks
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-xl font-semibold">{w.name}</h2>
+          <h2 className="page-title">{w.name}</h2>
           <Badge variant={w.enabled ? "success" : "muted"}>{w.enabled ? "On" : "Off"}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">

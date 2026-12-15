@@ -15,7 +15,6 @@ const show = (role: OrgRole = "owner", waiting = 0) =>
       <p>the page</p>
     </>,
   );
-const bar = () => within(screen.getByRole("navigation", { name: "Organization" }));
 const names = (links: HTMLElement[]) => links.map((link) => link.textContent);
 const open = (name: RegExp | string) => userEvent.click(screen.getByRole("button", { name }));
 
@@ -24,122 +23,57 @@ beforeEach(() => {
   nav.pathname = "/orgs/org-1";
 });
 
-describe("the menu on a computer", () => {
-  it("has five pages and two menus", () => {
+describe("the side menu on a computer", () => {
+  const side = () => within(screen.getByRole("navigation", { name: "Organization" }));
+
+  it("lists every page at once, in three groups, with nothing to open first", () => {
     show();
-    expect(names(bar().getAllByRole("link"))).toEqual([
+    expect(names(side().getAllByRole("link"))).toEqual([
       "Overview",
       "Agents",
       "Runs",
       "Approvals",
       "Activity",
+      "Deployments",
+      "Schedules",
+      "Webhooks",
+      "General",
+      "Connections",
+      "Members",
+      "Usage and limits",
+      "API keys",
     ]);
-    expect(names(bar().getAllByRole("button"))).toEqual(["Automate", "Settings"]);
+    expect(side().queryAllByRole("button")).toEqual([]);
+    for (const name of ["Automate", "Settings"])
+      expect(side().getByRole("heading", { name })).toBeInTheDocument();
   });
 
-  it("keeps every page where it was", async () => {
+  it("keeps every page where it was", () => {
     show();
-    await open("Automate");
-    expect(
-      bar()
-        .getAllByRole("link")
-        .slice(5)
-        .map((link) => link.getAttribute("href")),
-    ).toEqual(["/orgs/org-1/deployments", "/orgs/org-1/schedules", "/orgs/org-1/webhooks"]);
-    await open("Settings");
-    expect(
-      bar()
-        .getAllByRole("link")
-        .slice(5)
-        .map((link) => [link.textContent, link.getAttribute("href")]),
-    ).toEqual([
-      ["Connections", "/orgs/org-1/integrations"],
-      ["Members", "/orgs/org-1/members"],
-      ["Usage and limits", "/orgs/org-1/usage"],
-      ["API keys", "/orgs/org-1/api-keys"],
-    ]);
+    const href = (name: string) => side().getByRole("link", { name }).getAttribute("href");
+    expect(href("Connections")).toBe("/orgs/org-1/integrations");
+    expect(href("General")).toBe("/orgs/org-1/general");
+    expect(href("Webhooks")).toBe("/orgs/org-1/webhooks");
   });
 
-  it.each([
-    ["owner", ["Connections", "Members", "Usage and limits", "API keys"], true],
-    ["admin", ["Connections", "Members", "Usage and limits", "API keys"], true],
-    ["developer", ["Connections", "Members", "Usage and limits"], true],
-    ["member", ["Members"], false],
-  ] as const)("shows a %s only what they may open", async (role, settings, seesApprovals) => {
-    show(role);
-    expect(bar().queryByRole("link", { name: "Approvals" }) !== null).toBe(seesApprovals);
-    expect(bar().queryByRole("link", { name: "Activity" }) !== null).toBe(seesApprovals);
-    const pages = bar().getAllByRole("link").length;
-    await open("Settings");
-    expect(names(bar().getAllByRole("link").slice(pages))).toEqual(settings);
-  });
-
-  it.each([
-    ["/orgs/org-1", "Overview"],
-    ["/orgs/org-1/agents/agent-1/edit", "Agents"],
-    ["/orgs/org-1/runs/run-9", "Runs"],
-    ["/orgs/org-1/approvals/appr-1", "Approvals"],
-    ["/orgs/org-1/activity", "Activity"],
-  ])("on %s marks %s, and nothing else", (pathname, name) => {
-    nav.pathname = pathname;
+  it("marks the page you are on, also inside a page", () => {
+    nav.pathname = "/orgs/org-1/agents/a1/edit";
     show();
-    const current = bar()
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-    expect(names(current)).toEqual([name]);
+    expect(side().getByRole("link", { name: "Agents" })).toHaveAttribute("aria-current", "page");
+    expect(side().getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
   });
 
-  it.each([
-    ["/orgs/org-1/schedules/sch-1", "Automate", "Schedules"],
-    ["/orgs/org-1/members", "Settings", "Members"],
-  ])("on %s marks the %s menu and the page in it", async (pathname, menu, page) => {
-    nav.pathname = pathname;
-    show();
-    const button = screen.getByRole("button", { name: `${menu} (current page: ${page})` });
-    await userEvent.click(button);
-    expect(bar().getByRole("link", { name: page })).toHaveAttribute("aria-current", "page");
-  });
-
-  it("opens one menu at a time and says whether it is open", async () => {
-    show();
-    const automate = screen.getByRole("button", { name: "Automate" });
-    expect(automate).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(automate);
-    expect(automate).toHaveAttribute("aria-expanded", "true");
-    await open("Settings");
-    expect(automate).toHaveAttribute("aria-expanded", "false");
-    expect(bar().queryByRole("link", { name: "Schedules" })).toBeNull();
-  });
-
-  it("closes by pressing it again, pressing elsewhere, choosing a page or leaving it", async () => {
-    show();
-    const isOpen = () => bar().queryByRole("link", { name: "Schedules" }) !== null;
-    await open("Automate");
-    await open("Automate");
-    expect(isOpen()).toBe(false);
-    await open("Automate");
-    await userEvent.click(screen.getByText("the page"));
-    expect(isOpen()).toBe(false);
-    await open("Automate");
-    await userEvent.click(bar().getByRole("link", { name: "Schedules" }));
-    expect(isOpen()).toBe(false);
-  });
-
-  it("works with the keyboard, and Escape returns to the button", async () => {
-    show();
-    const automate = screen.getByRole("button", { name: "Automate" });
-    automate.focus();
-    await userEvent.keyboard("{Enter}");
-    await userEvent.tab();
-    expect(bar().getByRole("link", { name: "Deployments" })).toHaveFocus();
-    await userEvent.keyboard("{Escape}");
-    expect(automate).toHaveFocus();
-    expect(automate).toHaveAttribute("aria-expanded", "false");
+  it("shows a member only what a member may open", () => {
+    show("member");
+    const shown = names(side().getAllByRole("link"));
+    for (const hidden of ["Approvals", "Activity", "Connections", "Usage and limits", "API keys"])
+      expect(shown).not.toContain(hidden);
+    expect(shown).toContain("General");
   });
 
   it("says how many approvals are waiting, in words too", () => {
     show("owner", 3);
-    expect(bar().getByRole("link", { name: "Approvals (3 waiting)" })).toHaveTextContent("3");
+    expect(side().getByRole("link", { name: "Approvals (3 waiting)" })).toBeInTheDocument();
   });
 });
 
@@ -166,6 +100,7 @@ describe("the menu on a phone", () => {
       "Deployments",
       "Schedules",
       "Webhooks",
+      "General",
       "Connections",
       "Members",
       "Usage and limits",

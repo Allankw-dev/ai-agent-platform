@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
+import { MoreMenu } from "@/components/more-menu";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,7 +69,7 @@ export function AgentDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-semibold">{data.name}</h2>
+            <h2 className="page-title">{data.name}</h2>
             <AgentStatusBadge status={data.status} />
           </div>
           {data.description && <p className="text-sm text-muted-foreground">{data.description}</p>}
@@ -85,26 +86,6 @@ export function AgentDetailPage() {
             >
               Edit
             </Link>
-            {toggle && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => update.mutate({ status: toggle.next })}
-              >
-                {toggle.label}
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                duplicate.mutate(data.id, {
-                  onSuccess: (copy) => router.push(`/orgs/${org.id}/agents/${copy.id}`),
-                })
-              }
-            >
-              Duplicate
-            </Button>
             {confirmingDelete ? (
               <>
                 <Button
@@ -124,9 +105,47 @@ export function AgentDetailPage() {
                 </Button>
               </>
             ) : (
-              <Button variant="ghost" disabled={busy} onClick={() => setConfirmingDelete(true)}>
-                Delete
-              </Button>
+              <MoreMenu>
+                {(close) => (
+                  <>
+                    {toggle && (
+                      <Button
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => {
+                          close();
+                          update.mutate({ status: toggle.next });
+                        }}
+                      >
+                        {toggle.label}
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        close();
+                        duplicate.mutate(data.id, {
+                          onSuccess: (copy) => router.push(`/orgs/${org.id}/agents/${copy.id}`),
+                        });
+                      }}
+                    >
+                      Duplicate
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="text-danger"
+                      disabled={busy}
+                      onClick={() => {
+                        close();
+                        setConfirmingDelete(true);
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </>
+                )}
+              </MoreMenu>
             )}
           </div>
         )}

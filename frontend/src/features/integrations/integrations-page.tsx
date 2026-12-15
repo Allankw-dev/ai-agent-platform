@@ -111,7 +111,7 @@ function IntegrationsList({ orgId, mayManage }: { orgId: string; mayManage: bool
   return (
     <div className="max-w-3xl space-y-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold">Connections</h2>
+        <h2 className="page-title">Connections</h2>
         <p className="text-sm text-muted-foreground">
           Connections to outside services. Keys and secrets are stored encrypted and can be replaced
           or removed, but never shown again.
