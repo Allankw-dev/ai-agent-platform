@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
 
 import { Providers } from "@/components/providers";
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
   title: { default: "Ackgate", template: "%s | Ackgate" },
-  description:
-    "Build AI agents, connect your tools, and approve what matters. Every action is validated, permissioned and logged.",
+  description: SITE_DESCRIPTION,
+  // The picture is app/opengraph-image.tsx; Next adds it to every page.
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

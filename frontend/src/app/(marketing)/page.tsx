@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { DecideDemo } from "@/features/home/decide-demo";
 import { GateScene } from "@/features/home/gate-scene";
+import { siteUrl, structuredData } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 const features = [
@@ -59,9 +61,15 @@ const principles = [
 
 const WIDE = "mx-auto w-full max-w-7xl px-6";
 
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+// JSON for search engines, not a script: "<" is escaped so the text can never end the tag.
+const STRUCTURED = JSON.stringify(structuredData(siteUrl())).replace(/</g, "\\u003c");
+
 export default function Home() {
   return (
     <div className="overflow-x-clip">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: STRUCTURED }} />
       <section className={cn(WIDE, "flex min-h-[calc(100svh-4rem)] flex-col pb-6 pt-10")}>
         <h1 className="display">
           AI agents that ask <br className="max-sm:hidden" />
