@@ -10,13 +10,13 @@ from typing import Annotated
 
 from fastapi import Depends, Response
 from fastapi.security import HTTPAuthorizationCredentials
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.api.context import ApiKeyContext
 from app.api.deps import SessionDep, bearer_scheme
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.rate_limit import RateLimiter, get_rate_limiter
+from app.db.session import side_sessions
 from app.db.tenancy import use_tenant
 from app.models.enums import ApiKeyScope
 from app.repositories import api_keys as key_repo
@@ -75,7 +75,7 @@ async def authenticate_api_key(
 
     if key.last_used_at is None or datetime.now(UTC) - key.last_used_at > key_repo.TOUCH_EVERY:
         # Its own short transaction, so a read that never commits still records the use.
-        maker = async_sessionmaker(bind=session.bind, expire_on_commit=False)
+        maker = side_sessions(session)
         async with maker() as work:
             await use_tenant(work, org_id=key.org_id)
             await key_repo.touch(work, key.org_id, key.id)

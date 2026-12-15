@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import structlog
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.context import (
     ApiKeyContext,
@@ -18,6 +18,7 @@ from app.api.context import (
 )
 from app.core.config import get_settings
 from app.core.errors import ApiError
+from app.db.session import side_sessions
 from app.db.tenancy import use_tenant
 from app.engine.limits import effective_limits
 from app.models.enums import AgentStatus, RunEventType, RunStatus, RunTrigger
@@ -110,7 +111,10 @@ async def reap_orphaned_runs(session: AsyncSession, ctx: Principal) -> None:
     """
     await approval_service.sweep(session, ctx)
     cutoff = run_repo.orphan_cutoff(get_settings().agent_timeout_ceiling_seconds)
-    maintenance_sessions = async_sessionmaker(bind=session.bind, expire_on_commit=False)
+    # Asked on the request's own connection: nearly always there is nothing to do.
+    if not await run_repo.any_orphaned(session, ctx.org_id, started_before=cutoff):
+        return
+    maintenance_sessions = side_sessions(session)
     async with maintenance_sessions() as maintenance_session:
         await use_tenant(maintenance_session, user_id=actor_user_id(ctx), org_id=ctx.org_id)
         if await run_repo.fail_orphaned(maintenance_session, ctx.org_id, started_before=cutoff):

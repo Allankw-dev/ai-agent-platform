@@ -15,10 +15,11 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 import structlog
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.context import OrgContext, Principal, actor_user_id
 from app.core.errors import ApiError
+from app.db.session import side_sessions
 from app.db.tenancy import use_tenant
 from app.models.enums import ApprovalStatus, RunStatus
 from app.repositories import approval_settings as settings_repo
@@ -111,7 +112,10 @@ async def sweep(session: AsyncSession, ctx: Principal) -> None:
     Runs on reads and before a decision, in its own short transaction, so a plain GET never leaves
     an expired approval looking open and the request's own transaction is left alone.
     """
-    maintenance_sessions = async_sessionmaker(bind=session.bind, expire_on_commit=False)
+    # Asked on the request's own connection: nearly always there is nothing to do.
+    if not await approval_repo.anything_to_sweep(session, ctx.org_id):
+        return
+    maintenance_sessions = side_sessions(session)
     async with maintenance_sessions() as work:
         await use_tenant(work, user_id=actor_user_id(ctx), org_id=ctx.org_id)
         changed = False

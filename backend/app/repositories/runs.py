@@ -366,6 +366,19 @@ async def end_awaiting_steps(session: AsyncSession, run_ids: list[uuid.UUID], er
     )
 
 
+async def any_orphaned(
+    session: AsyncSession, org_id: uuid.UUID, *, started_before: datetime
+) -> bool:
+    """Whether `fail_orphaned` would find a run to fail. A plain read."""
+    stretch_start = func.coalesce(AgentRun.last_resumed_at, AgentRun.started_at)
+    found = exists().where(
+        AgentRun.org_id == org_id,
+        AgentRun.status == RunStatus.RUNNING,
+        stretch_start < started_before,
+    )
+    return bool(await session.scalar(select(found)))
+
+
 async def fail_orphaned(
     session: AsyncSession, org_id: uuid.UUID, *, started_before: datetime
 ) -> int:

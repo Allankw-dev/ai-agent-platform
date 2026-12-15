@@ -18,7 +18,7 @@ from app.core.errors import (
 from app.core.http_guard import HttpGuard
 from app.core.logging import configure_logging
 from app.core.observability import setup_api
-from app.db.session import get_engine
+from app.db.session import dispose_side_engines, get_engine
 
 log = structlog.get_logger()
 
@@ -27,6 +27,7 @@ log = structlog.get_logger()
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log.info("app.startup")
     yield
+    await dispose_side_engines()
     await get_engine().dispose()
     log.info("app.shutdown")
 
