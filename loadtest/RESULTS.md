@@ -20,3 +20,17 @@ run polls 43,400 of 100,213 (runs wait longer, so each run is polled more): wait
 runs 2199 succeeded, 33 awaiting; lost 0; double 0; Slack 0; quota overruns 0; tight 28,020-28,560 of 30,000; 119 refused at quota
 fakes: 2692 calls, 451 tool calls, 42 injected errors
 CPU at 10 min: api 206%, worker 59%, db 109%
+
+## diag (run by the owner, 200 people, 15 min, API 4 processes, worker 12 slots)
+65,980 req, 42 failed (0.06%), all dropped connections (status 0); no API errors
+pages p50 0.06-0.11 s, p95 0.87-1.1 s; saves p95 reject 1.7 s, start 2.1 s
+run wait to start p50 42 s, p95 54 s; 1,455 succeeded, 41 awaiting approval; lost 0, double 0, quota overruns 0
+database: every query kind averaged under 4 ms; all queries together ~75 s of database time in 15 min
+CPU during load: api 398% (4 processes full), db 191%, worker 152% (12 processes, mostly idle), locust 51%
+
+Why runs waited: at most 4 AI calls at once on the shared key (provider_max_concurrent_calls,
+default {"gemini": 4}); with ~2 s replies that is ~2 calls/s, the measured 1.9. Worker slots
+waited for it. The load stack now allows 64 for the fake AI; the real value is chosen per
+Gemini plan at hosting.
+Why the database was busy: each worker step opened a new connection (new process + password
+check). Worker tasks now keep a small pool of their own (TASK_POOL_SIZE).
