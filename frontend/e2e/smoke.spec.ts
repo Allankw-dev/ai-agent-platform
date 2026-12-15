@@ -56,3 +56,24 @@ test("landing page calls to action lead to account creation", async ({ page }) =
   await expect(page).toHaveURL(/\/register$/);
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
 });
+
+test("pages carry the security headers and the policy blocks nothing the app needs", async ({
+  page,
+}) => {
+  const blocked: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy|Refused to/i.test(message.text())) blocked.push(message.text());
+  });
+  await page.route("**/api/v1/health/ready", (route) => route.fulfill({ json: READY }));
+  for (const path of ["/", "/login", "/register", "/status"]) {
+    const response = await page.goto(path);
+    const headers = response!.headers();
+    expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+    expect(headers["x-powered-by"], path).toBeUndefined();
+    await page.waitForLoadState("networkidle");
+  }
+  await page.getByRole("link", { name: "Ackgate" }).first().click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  expect(blocked).toEqual([]);
+});

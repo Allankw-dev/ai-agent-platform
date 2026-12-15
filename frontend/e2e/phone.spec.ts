@@ -221,6 +221,11 @@ const PAGES = [
 
 test("no page scrolls sideways on a phone", async ({ page }) => {
   test.slow();
+  // Every page of the app, signed in: none may be blocked by the security policy either.
+  const blocked: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy|Refused to/i.test(message.text())) blocked.push(message.text());
+  });
   await signIn(page);
   for (const path of [
     "/dashboard",
@@ -241,6 +246,7 @@ test("no page scrolls sideways on a phone", async ({ page }) => {
             .slice(0, 5),
     );
     expect.soft(wide, path).toEqual([]);
+    expect.soft(blocked, path).toEqual([]);
     if (process.env.SHOTS) {
       const name = path.replace(/\W+/g, "_");
       await page.screenshot({ path: `${process.env.SHOTS}/phone${name}.png`, fullPage: true });

@@ -1,5 +1,6 @@
 """Structured API errors: every error response has the shape {"error": {"code", "message"}}."""
 
+import json
 from typing import Any
 
 from fastapi import Request
@@ -29,6 +30,11 @@ def _body(code: str, message: str, details: Any = None) -> dict[str, Any]:
     if details is not None:
         error["details"] = details
     return {"error": error}
+
+
+def error_body(code: str, message: str) -> bytes:
+    """The same error shape, ready to send, for code that answers before FastAPI does."""
+    return json.dumps(_body(code, message)).encode()
 
 
 async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
