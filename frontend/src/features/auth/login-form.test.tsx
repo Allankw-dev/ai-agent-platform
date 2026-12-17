@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LoginForm } from "@/features/auth/login-form";
 import { authState, resetAuth } from "@/test/auth-mock";
-import { nav, resetNavigation, router } from "@/test/next-navigation";
+import { resetNavigation, router } from "@/test/next-navigation";
 import { auth, resetSupabase } from "@/test/supabase-mock";
 
 vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationMock);
@@ -59,17 +59,15 @@ describe("LoginForm", () => {
   });
 
   it("returns to the page the user came from", async () => {
-    nav.search = new URLSearchParams({ next: "/invite/abc" });
     auth.signInWithPassword.mockResolvedValue({ error: null });
-    render(<LoginForm />);
+    render(<LoginForm next="/invite/abc" />);
     await fillAndSubmit("ada@example.com", "pw");
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/invite/abc"));
   });
 
   it("ignores an unsafe next parameter", async () => {
-    nav.search = new URLSearchParams({ next: "https://evil.example.com" });
     auth.signInWithPassword.mockResolvedValue({ error: null });
-    render(<LoginForm />);
+    render(<LoginForm next="https://evil.example.com" />);
     await fillAndSubmit("ada@example.com", "pw");
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
   });
@@ -110,8 +108,7 @@ describe("LoginForm", () => {
   });
 
   it("links to registration and password recovery, keeping next", () => {
-    nav.search = new URLSearchParams({ next: "/invite/abc" });
-    render(<LoginForm />);
+    render(<LoginForm next="/invite/abc" />);
     expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
       "href",
       "/register?next=%2Finvite%2Fabc",

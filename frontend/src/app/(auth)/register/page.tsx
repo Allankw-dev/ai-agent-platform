@@ -5,10 +5,12 @@ import { RegisterForm } from "@/features/auth/register-form";
 
 export const metadata: Metadata = { title: "Create account" };
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/register">) {
   return (
     <Suspense>
-      <RegisterForm />
+      {searchParams.then(({ next }) => (
+        <RegisterForm next={typeof next === "string" ? next : null} />
+      ))}
     </Suspense>
   );
 }

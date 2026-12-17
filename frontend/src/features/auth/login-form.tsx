@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,11 @@ import { safeNext } from "@/lib/safe-redirect";
 import { getSupabase } from "@/lib/supabase";
 import { validateEmail } from "@/lib/validation";
 
-export function LoginForm() {
+/** `next` is the page's `?next=` (where to go after signing in), read by the page on the server so
+ * the form is in the first response instead of waiting for every script on a slow phone. */
+export function LoginForm({ next: nextParam = null }: { next?: string | null }) {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const next = safeNext(nextParam);
   const { status } = useAuth();
 
   const [email, setEmail] = useState("");
