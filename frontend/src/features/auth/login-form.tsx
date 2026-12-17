@@ -67,7 +67,7 @@ export function LoginForm() {
       footer={
         <p>
           New here?{" "}
-          <Link href={`/register${query}`} className="text-accent hover:underline">
+          <Link href={`/register${query}`} className="text-accent underline underline-offset-2">
             Create an account
           </Link>
         </p>

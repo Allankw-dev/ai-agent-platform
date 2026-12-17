@@ -110,7 +110,7 @@ export function RegisterForm() {
         footer={
           <p>
             Already confirmed?{" "}
-            <Link href="/login" className="text-accent hover:underline">
+            <Link href="/login" className="text-accent underline underline-offset-2">
               Sign in
             </Link>
           </p>
@@ -136,7 +136,7 @@ export function RegisterForm() {
       footer={
         <p>
           Already have an account?{" "}
-          <Link href={`/login${query}`} className="text-accent hover:underline">
+          <Link href={`/login${query}`} className="text-accent underline underline-offset-2">
             Sign in
           </Link>
         </p>

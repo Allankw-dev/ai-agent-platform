@@ -170,10 +170,9 @@ describe("AgentCreatePage, choosing how to start", () => {
     const reply = screen.getByRole("listitem", { name: "Reply drafter" });
     expect(within(reply).getByText("Works now")).toBeInTheDocument();
     expect(within(reply).getByText(/It cannot send or change anything/)).toBeInTheDocument();
-    expect(within(reply).getByRole("link", { name: "Use Reply drafter" })).toHaveAttribute(
-      "href",
-      "/orgs/org-1/agents/new?starter=reply-drafter",
-    );
+    expect(
+      within(reply).getByRole("link", { name: "Use this agent: Reply drafter" }),
+    ).toHaveAttribute("href", "/orgs/org-1/agents/new?starter=reply-drafter");
     const post = screen.getByRole("listitem", { name: "Announcement writer" });
     expect(within(post).getByText("Needs Slack")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start from a blank agent" })).toHaveAttribute(
