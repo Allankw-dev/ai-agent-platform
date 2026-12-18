@@ -1,18 +1,22 @@
 import { expect, test } from "@playwright/test";
 
+import { PUBLIC_PAGES } from "@/lib/site";
+
 import { CORS, PAGES, PENDING, signIn } from "./org-pages";
 
 test.use({ viewport: { width: 360, height: 740 } });
 
 test("no page scrolls sideways on a phone", async ({ page }) => {
   test.slow();
-  // Every page of the app, signed in: none may be blocked by the security policy either.
+  // Every public page and every page of the app, signed in: none may be blocked by the security
+  // policy either.
   const blocked: string[] = [];
   page.on("console", (message) => {
     if (/Content Security Policy|Refused to/i.test(message.text())) blocked.push(message.text());
   });
   await signIn(page);
   for (const path of [
+    ...PUBLIC_PAGES,
     "/dashboard",
     "/profile",
     "/orgs/new",

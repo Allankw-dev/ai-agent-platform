@@ -4,10 +4,11 @@ import { Brand } from "@/components/brand";
 import { HeaderAuthLinks } from "@/components/header-auth-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const links = [
-  { href: "/#features", label: "Features" },
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#security", label: "Security" },
+/** The public pages, also listed in the footer, where a phone (no menu here) reaches them. */
+export const SITE_LINKS = [
+  { href: "/use-cases", label: "Use cases" },
+  { href: "/approvals", label: "Approvals" },
+  { href: "/pricing", label: "Pricing" },
   { href: "/status", label: "Status" },
 ];
 
@@ -20,7 +21,7 @@ export function SiteHeader() {
         </Link>
         <div className="flex items-center gap-2">
           <nav aria-label="Main" className="hidden items-center gap-1 text-sm md:flex">
-            {links.map((link) => (
+            {SITE_LINKS.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}

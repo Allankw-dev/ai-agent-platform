@@ -102,3 +102,13 @@ test("the header does not move while the page wakes up, so an early tap still la
   };
   expect(await statusLink(true)).toEqual(await statusLink(false));
 });
+
+test("a use case page exists only for a real starter agent", async ({ page }) => {
+  expect((await page.goto("/use-cases/reply-drafter"))?.status()).toBe(200);
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  // The page frame streams before the page finds no starter, so the status is already 200 (Next.js
+  // with Cache Components). Visitors see "not found" and search engines are told not to index it.
+  await page.goto("/use-cases/not-a-starter");
+  await expect(page.getByText(/could not be found/i).first()).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+});
