@@ -65,4 +65,10 @@ describe("the browser security headers", () => {
     ])
       expect(names).toContain(name);
   });
+
+  it("keeps other sites from reaching into a page or loading its files (found by OWASP ZAP)", () => {
+    const value = (key: string) => securityHeaders(ENV).find((header) => header.key === key)?.value;
+    expect(value("Cross-Origin-Opener-Policy")).toBe("same-origin");
+    expect(value("Cross-Origin-Resource-Policy")).toBe("same-origin");
+  });
 });

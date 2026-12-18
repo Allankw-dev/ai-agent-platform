@@ -47,6 +47,11 @@ export function securityHeaders(env: Env): Header[] {
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+    // A page another site opens cannot reach back into this one (sign-in uses no popups), and other
+    // sites cannot load these files into theirs. Cross-Origin-Embedder-Policy stays off: it would
+    // block any cross-origin image or file that does not opt in, for a protection nothing here needs.
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
     // Browsers ignore it over plain http (localhost); once hosted, it keeps every visit on https.
     { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   ];
