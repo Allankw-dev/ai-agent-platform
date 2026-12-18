@@ -14,6 +14,9 @@ HEADERS = [
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"DENY"),
     (b"referrer-policy", b"no-referrer"),
+    # Other sites may not load an answer through <img> or <script>. Only no-cors loads are
+    # affected: the web app's calls are CORS requests and go through as before.
+    (b"cross-origin-resource-policy", b"same-origin"),
 ]
 NO_STORE = (b"cache-control", b"no-store")
 
