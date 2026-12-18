@@ -47,7 +47,7 @@ export function StarterGallery({ orgId }: { orgId: string }) {
                 </dl>
                 <Link
                   href={href(starter.id)}
-                  aria-label={`Use ${starter.name}`}
+                  aria-label={`Use this agent: ${starter.name}`}
                   className={buttonVariants({ variant: "outline" })}
                 >
                   Use this agent

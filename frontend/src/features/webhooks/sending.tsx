@@ -53,7 +53,12 @@ export function HowToSend({ path }: { path: string }) {
           A 202 means a run started.
         </li>
       </ul>
-      <pre className="overflow-x-auto rounded-md border border-border bg-muted p-3 font-mono text-xs">
+      <pre
+        tabIndex={0}
+        role="region"
+        aria-label="Example: sending a signed event"
+        className="overflow-x-auto rounded-md border border-border bg-muted p-3 font-mono text-xs"
+      >
         {SIGNING_EXAMPLE}
       </pre>
     </div>

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RegisterForm } from "@/features/auth/register-form";
 import { authState, resetAuth } from "@/test/auth-mock";
-import { nav, resetNavigation, router } from "@/test/next-navigation";
+import { resetNavigation, router } from "@/test/next-navigation";
 import { auth, resetSupabase } from "@/test/supabase-mock";
 
 vi.mock("next/navigation", async () => (await import("@/test/next-navigation")).navigationMock);
@@ -74,9 +74,8 @@ describe("RegisterForm", () => {
   });
 
   it("carries next through the confirmation link", async () => {
-    nav.search = new URLSearchParams({ next: "/invite/abc" });
     auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
-    render(<RegisterForm />);
+    render(<RegisterForm next="/invite/abc" />);
     await submit("ada@example.com", "long-enough-1");
     await screen.findByRole("heading", { name: "Check your email" });
     expect(auth.signUp.mock.calls[0][0].options.emailRedirectTo).toContain("next=%2Finvite%2Fabc");

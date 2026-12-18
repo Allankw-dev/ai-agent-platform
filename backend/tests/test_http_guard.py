@@ -136,6 +136,9 @@ async def test_every_answer_tells_browsers_not_to_store_or_reinterpret_it(
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["x-frame-options"] == "DENY"
         assert response.headers["referrer-policy"] == "no-referrer"
+        # No other site may load an answer through <img> or <script> (found by OWASP ZAP). The web
+        # app's own calls are CORS requests, which this header does not touch.
+        assert response.headers["cross-origin-resource-policy"] == "same-origin"
 
 
 async def test_a_refused_big_request_can_still_be_read_by_the_web_app(client: AsyncClient) -> None:

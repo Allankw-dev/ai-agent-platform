@@ -230,7 +230,12 @@ export function ApiKeysPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <pre className="overflow-x-auto rounded-md border border-border bg-muted p-3 font-mono text-xs">
+          <pre
+            tabIndex={0}
+            role="region"
+            aria-label="Example: starting a run with a key"
+            className="overflow-x-auto rounded-md border border-border bg-muted p-3 font-mono text-xs"
+          >
             {EXAMPLE}
           </pre>
         </CardContent>

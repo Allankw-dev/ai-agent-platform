@@ -93,7 +93,10 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
   provider's client must be wrapped the same way.
 - Delivering changes as zips: a zip cannot delete files, so list deleted or moved files explicitly.
 - People read **Connections**; the code, the API and page addresses keep `integration` on purpose.
-- Every organization page must fit a 360 px phone: add new ones to `frontend/e2e/phone.spec.ts`.
+- Every organization page must fit a 360 px phone and pass the accessibility scan (WCAG 2.2 AA, both
+  themes): add new ones to `PAGES` in `frontend/e2e/org-pages.ts`, which `phone.spec.ts` and
+  `accessibility.spec.ts` both use. Nothing in a header may change size as the page wakes up: a tap
+  in that moment misses on a slow phone (`smoke.spec.ts` checks the home page).
 - No decorative UI: every control must work.
 - The look is in `docs/look.md`: colours only through the tokens in `globals.css` (both themes), amber only for
   "waiting for a person", movement only to explain a change, and it stops for people who ask for less.

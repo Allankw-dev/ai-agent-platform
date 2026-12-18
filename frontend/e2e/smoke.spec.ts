@@ -77,3 +77,28 @@ test("pages carry the security headers and the policy blocks nothing the app nee
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   expect(blocked).toEqual([]);
 });
+
+test("the header does not move while the page wakes up, so an early tap still lands", async ({
+  browser,
+}) => {
+  // Found on a phone-speed processor: the menu slid 34 px once the sign-in buttons appeared,
+  // so a tap made while the page was waking up landed beside its link and did nothing.
+  const statusLink = async (javaScriptEnabled: boolean) => {
+    const context = await browser.newContext({
+      javaScriptEnabled,
+      viewport: { width: 1280, height: 720 },
+    });
+    const page = await context.newPage();
+    await page.route("**/api/v1/health/ready", (route) => route.fulfill({ json: READY }));
+    await page.goto("/");
+    if (javaScriptEnabled)
+      await page.getByRole("banner").getByRole("link", { name: "Sign in" }).waitFor();
+    const box = await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Status" })
+      .boundingBox();
+    await context.close();
+    return box;
+  };
+  expect(await statusLink(true)).toEqual(await statusLink(false));
+});

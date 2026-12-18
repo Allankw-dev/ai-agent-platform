@@ -116,7 +116,7 @@ function TryIt({ agentId, version }: Props) {
                 What it knows and how it works, every time.{" "}
                 <Link
                   href={`/orgs/${org.id}/agents/${agentId}/edit`}
-                  className="text-accent hover:underline"
+                  className="text-accent underline underline-offset-2"
                 >
                   Edit instructions
                 </Link>

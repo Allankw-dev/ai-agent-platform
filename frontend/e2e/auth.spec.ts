@@ -99,3 +99,22 @@ test("an expired email link explains itself", async ({ page }) => {
   await expect(page.getByText("Email link has expired")).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to sign in" })).toBeVisible();
 });
+
+test("the sign-in and register forms arrive with the page, before the app's scripts load", async ({
+  page,
+}) => {
+  // On a mid-range phone over slow 4G the forms used to appear only after every script had
+  // loaded and run (about 3.5 s, against 0.6 s for the page itself). The app's scripts are held
+  // back here; only what comes in the page itself may run.
+  await page.route("**/_next/static/chunks/**", (route) => route.abort());
+  for (const path of ["/login?next=/invite/abc", "/register?next=/invite/abc"]) {
+    await page.goto(path);
+    await expect(page.getByLabel("Email"), path).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true }), path).toBeVisible();
+  }
+  // The way back keeps where the person was going.
+  await expect(page.getByRole("link", { name: "Sign in" }).last()).toHaveAttribute(
+    "href",
+    "/login?next=%2Finvite%2Fabc",
+  );
+});

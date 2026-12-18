@@ -227,7 +227,12 @@ function ByAgent({ usage }: { usage: Usage }) {
         <CardTitle>Heaviest agents</CardTitle>
         <CardDescription>Over the last {usage.days.length} days.</CardDescription>
       </CardHeader>
-      <CardContent className="overflow-x-auto">
+      <CardContent
+        tabIndex={0}
+        role="region"
+        aria-label="Heaviest agents"
+        className="overflow-x-auto"
+      >
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-muted-foreground">
             <tr>
