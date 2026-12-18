@@ -1,4 +1,4 @@
-/* The home page only. The rest of the app stays calm (docs/look.md). */
+/* The public pages only. The rest of the app stays calm (docs/look.md). */
 .display {
   font-size: clamp(2.6rem, min(7.4vw, 10.5vh), 7.25rem);
   font-weight: 780;

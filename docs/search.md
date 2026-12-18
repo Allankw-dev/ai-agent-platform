@@ -12,11 +12,17 @@ robots.txt, the sitemap, canonical links and the preview image all use it.
 
 | Address | Indexed | Where it comes from |
 |---|---|---|
-| `/`, `/status` | yes | `PUBLIC_PAGES` in `frontend/src/lib/site.ts`, listed in `/sitemap.xml` |
+| `/`, `/use-cases`, `/use-cases/<starter>`, `/approvals`, `/pricing`, `/status` | yes | `PUBLIC_PAGES` in `frontend/src/lib/site.ts`, listed in `/sitemap.xml` |
 | `/login`, `/register` and the other sign-in pages | no (`noindex`, links followed) | `src/app/(auth)/layout.tsx` |
 | Everything signed-in (`/orgs/...`, `/dashboard`, `/invite/...`) | no (`noindex, nofollow`, and disallowed in robots.txt) | `src/app/(app)/layout.tsx`, `src/app/robots.ts` |
 
-A new public page goes in `PUBLIC_PAGES`. A new signed-in area lives under `(app)`, so it is kept
+A new public page goes in `PUBLIC_PAGES`, which also puts it in the accessibility and phone tests.
+Each starter agent (`features/agents/starters.ts`) gets its own page from the starter itself, so a
+new starter is listed without further work, and its page can say only what the agent does. The
+pricing page names no amount until prices are decided (a test refuses one). An address that is not a
+starter shows "not found" with `noindex`, but with status 200: with Cache Components the page frame
+is already on its way before the page finds no starter (a real 404 would need middleware on every
+request). A new signed-in area lives under `(app)`, so it is kept
 out without further work.
 
 ## Previews and structured data
