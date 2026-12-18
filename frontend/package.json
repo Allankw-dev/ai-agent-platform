@@ -16,16 +16,16 @@
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "^5.3.1",
-    "@radix-ui/react-slot": "^1.5.0",
-    "@supabase/supabase-js": "^2.120.0",
+    "@radix-ui/react-slot": "^1.5.3",
+    "@supabase/supabase-js": "^2.120.1",
     "@tanstack/react-query": "^5.107.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.70.0",
     "next": "16.4.5",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "tailwind-merge": "^3.7.0"
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -33,8 +33,8 @@
     "@tailwindcss/turbopack": "^4",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.8",
-    "@types/node": "^26.6.11",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.2.1",
@@ -44,7 +44,7 @@
     "prettier": "^3.9.10",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"
