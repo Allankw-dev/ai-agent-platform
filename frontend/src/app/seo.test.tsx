@@ -10,7 +10,7 @@ import { metadata as rootMetadata } from "@/app/layout";
 import { COLORS, alt, size } from "@/app/opengraph-image";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { PUBLIC_PAGES, siteUrl, structuredData } from "@/lib/site";
+import { PUBLIC_PAGES, searchVerification, siteUrl, structuredData } from "@/lib/site";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -88,5 +88,18 @@ describe("what Google is told about the product", () => {
     for (const key of ["aggregateRating", "review", "offers", "downloadCount"]) {
       expect(data).not.toHaveProperty(key);
     }
+  });
+});
+
+describe("proving to Google Search Console that the site is ours", () => {
+  it("puts the code from GOOGLE_SITE_VERIFICATION on every page, and nothing when it is unset", () => {
+    expect(searchVerification(" abc-DEF_123 ")).toEqual({ google: "abc-DEF_123" });
+    expect(searchVerification("")).toBeUndefined();
+    expect(searchVerification(undefined)).toBeUndefined();
+  });
+
+  it("refuses a value that is not a plain code, so a pasted tag or stray characters are never published", () => {
+    for (const bad of ['<meta name="google-site-verification" content="x">', "two words", 'a"b'])
+      expect(() => searchVerification(bad)).toThrow();
   });
 });

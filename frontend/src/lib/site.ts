@@ -28,6 +28,22 @@ export function siteUrl(raw: string | undefined = process.env.NEXT_PUBLIC_SITE_U
   return new URL(new URL(value).origin);
 }
 
+/**
+ * The code Google Search Console gives to prove the site is ours (GOOGLE_SITE_VERIFICATION, read at
+ * build time). It is not a secret: it ends up in every page. Only a plain code is accepted, so a
+ * pasted whole tag, or a value with spaces or quotes, fails the build instead of being published.
+ */
+export function searchVerification(
+  raw: string | undefined = process.env.GOOGLE_SITE_VERIFICATION,
+): { google: string } | undefined {
+  const value = raw?.trim();
+  if (!value) return undefined;
+  if (!/^[A-Za-z0-9_-]{10,100}$/.test(value)) {
+    throw new Error("GOOGLE_SITE_VERIFICATION must be only the code from Search Console's tag.");
+  }
+  return { google: value };
+}
+
 /** schema.org facts about the product. Only what is true: no ratings, reviews or prices. */
 export function structuredData(base: URL) {
   return {

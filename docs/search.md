@@ -8,6 +8,10 @@ What search engines may read, and what a shared link shows.
 origin is used (any path is dropped). Empty means `http://localhost:3000`, so set it when hosting:
 robots.txt, the sitemap, canonical links and the preview image all use it.
 
+`GOOGLE_SITE_VERIFICATION` is the code Google Search Console gives to prove the site is ours (only
+the code from its "HTML tag", not the whole tag; anything else fails the build). Every page then
+carries it. It is read at build time, so redeploy after setting it. It is not a secret.
+
 ## What is public
 
 | Address | Indexed | Where it comes from |

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { Providers } from "@/components/providers";
-import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, searchVerification, siteUrl } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -17,6 +17,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },
+  verification: searchVerification(),
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
