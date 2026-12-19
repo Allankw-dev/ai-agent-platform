@@ -1,0 +1,60 @@
+# Render Blueprint: the backend on Render's free plan, a stopgap until the server moves to a
+# machine of its own (see docs/hosting.md). The website is on Vercel; the database and sign-in
+# are on Supabase. Frankfurt, next to the Supabase project.
+#
+# Free-plan limits that matter: the service sleeps after 15 minutes with no visitors (a monitor
+# that calls the health check keeps it awake), 512 MB of memory and a tenth of a processor, and
+# the Key Value store keeps nothing over a restart (queued work is lost; crash recovery picks up
+# runs that were in progress).
+services:
+  - type: web
+    name: ackgate-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile.prod
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: ackgate-queue
+          property: connectionString
+      # Supabase session pooler, as the runtime role: agent_app.<project ref>. Never the owner.
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_URL
+        value: https://ackgate.vercel.app
+      - key: CORS_ORIGINS
+        value: '["https://ackgate.vercel.app"]'
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: CREDENTIAL_ENCRYPTION_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      # Only Render's proxy reaches the service, so its forwarded address can be trusted.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      # The session pooler gives each project a small number of connections: keep the pools small.
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
+      - key: WORKER_CONCURRENCY
+        value: "1"
+
+  - type: keyvalue
+    name: ackgate-queue
+    plan: free
+    region: frankfurt
+    # The queue must never drop work to make room.
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
