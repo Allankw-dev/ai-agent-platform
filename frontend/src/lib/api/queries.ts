@@ -172,6 +172,14 @@ export function useInvitations(orgId: string, limit: number, enabledByRole: bool
   });
 }
 
+/** Deletes the signed-in person's account for good (DELETE /auth/me). */
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: (confirmEmail: string) =>
+      apiFetch<void>("/auth/me", { method: "DELETE", body: { confirm_email: confirmEmail } }),
+  });
+}
+
 export function useCreateOrganization() {
   const client = useQueryClient();
   return useMutation({

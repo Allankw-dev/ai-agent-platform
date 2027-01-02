@@ -46,5 +46,11 @@ celery_app.conf.update(
             "task": "schedules.fire_due",
             "schedule": float(settings.schedule_tick_seconds),
         },
+        # Removes a deleted organization's log after 12 months, and deleted-account markers after
+        # 30 days. Hourly, not daily: a free server sleeps when idle and may never stay up a day.
+        "purge-expired-records": {
+            "task": "retention.purge_expired",
+            "schedule": 3600.0,
+        },
     },
 )

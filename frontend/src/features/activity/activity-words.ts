@@ -141,6 +141,7 @@ export const WORDS: Record<string, Words> = {
   "invitation.revoked": just("withdrew an invitation"),
   "invitation.accepted": ({ who, role }) => [who, ` joined${role}`],
   "member.left": just("left"),
+  "member.account_deleted": () => ["A member deleted their account"],
   "member.removed": did("removed"),
   "member.role_changed": ({ item, who, subject }) => [
     who,

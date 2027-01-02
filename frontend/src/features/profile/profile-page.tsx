@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { useAuth } from "@/features/auth/auth-provider";
+import { DeleteAccount } from "@/features/profile/delete-account";
 import { useMe } from "@/lib/api/queries";
 import { describeAuthError } from "@/lib/auth-errors";
 import { getSupabase } from "@/lib/supabase";
@@ -125,6 +126,7 @@ export function ProfilePage() {
         </CardContent>
       </Card>
       <ChangePassword />
+      {data && <DeleteAccount email={data.email} />}
     </div>
   );
 }

@@ -18,3 +18,10 @@ WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
 -- 3. The runtime role must not be able to get round Row Level Security.
 SELECT rolname FROM pg_roles
 WHERE rolname = 'agent_app' AND (rolsuper OR rolbypassrls);
+
+-- 4. Deleting an account also deletes its sign-in account (migration 0025, docs/auth.md). The
+--    function that does it runs as its owner, who must be allowed to.
+SELECT pg_get_userbyid(p.proowner) AS owner_cannot_delete_sign_in_accounts
+FROM pg_proc p
+WHERE p.proname = 'app_delete_current_user'
+  AND NOT has_table_privilege(p.proowner, 'auth.users', 'DELETE');
