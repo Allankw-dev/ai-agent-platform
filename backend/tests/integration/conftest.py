@@ -139,6 +139,19 @@ async def api(runtime_url: str, engine: Engine) -> AsyncIterator["Api"]:
 
 
 @pytest.fixture(autouse=True)
+def generous_user_rate_limit(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The test people are the same in every test, and Redis keeps counting them for a minute.
+
+    A fast machine goes past the real per-person limit across tests; the limit itself is tested
+    with its own limiter in tests/test_http_guard.py.
+    """
+    monkeypatch.setenv("USER_RATE_LIMIT_PER_MINUTE", "6000")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def generous_org_limits(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Most tests start many runs in one organization; only the quota tests want tight limits.
 

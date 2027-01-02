@@ -40,7 +40,7 @@ async def test_it_follows_the_three_steps(workspace: Workspace, gemini_key: None
 
 
 async def test_an_account_counts_only_while_it_can_be_used(
-    workspace: Workspace, no_shared_key: None
+    workspace: Workspace, no_shared_key: None, vault_key: str
 ) -> None:
     assert (await setup(workspace))["ai_ready"] is False
     connection_id = await connect(workspace)
