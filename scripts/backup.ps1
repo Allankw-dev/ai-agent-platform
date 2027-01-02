@@ -68,12 +68,14 @@ function Read-Secret {
 
 # The address is asked for with its placeholder, so a real password never shows on the screen.
 function Read-DatabaseAddress {
-    $address = (Read-Host "Session pooler address from Supabase, Connect (with [YOUR-PASSWORD] in it)").Trim()
-    if (-not $address.Contains("[YOUR-PASSWORD]")) {
-        throw "Copy the address while it still says [YOUR-PASSWORD]; the password is asked for next."
+    $address = (Read-Host "Session pooler address from Supabase, Connect (as copied, without your password)").Trim()
+    # Supabase has written both [YOUR-PASSWORD] and [YOUR-DATABASE-PASSWORD].
+    $placeholder = [regex]::Match($address, "(?<=:)\[[A-Z-]+\](?=@)").Value
+    if (-not $placeholder) {
+        throw "Copy the address as Supabase shows it, with [YOUR-PASSWORD] still in it; the password is asked for next."
     }
     $password = Read-Secret "Password of the postgres user"
-    return $address.Replace("[YOUR-PASSWORD]", [uri]::EscapeDataString($password))
+    return $address.Replace($placeholder, [uri]::EscapeDataString($password))
 }
 
 function Get-Passphrase {

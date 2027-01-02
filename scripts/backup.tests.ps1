@@ -91,10 +91,11 @@ try {
 
     # ---------- setup ----------
     $run = Invoke-Backup @{ Setup = $true } "$address/live".Replace("[YOUR-PASSWORD]", "typed-in")
-    Test-That "An address that already holds a password is refused" (-not $run.Worked -and $run.Output -match "still says") $run.Output
+    Test-That "An address that already holds a password is refused" (-not $run.Worked -and $run.Output -match "still in it") $run.Output
     Test-That "A failed setup schedules nothing" ($null -eq $global:task)
 
-    $run = Invoke-Backup @{ Setup = $true; At = "21:30" } "$address/live", $password
+    # Supabase words the placeholder in two ways: this one here, the other in the restore below.
+    $run = Invoke-Backup @{ Setup = $true; At = "21:30" } "$address/live".Replace("YOUR-PASSWORD", "YOUR-DATABASE-PASSWORD"), $password
     Test-That "Setup makes a backup and proves it restores" ($run.Worked -and (Get-Count) -eq 1 -and $run.Output -match "PASSED") $run.Output
     Test-That "It runs every day at the chosen time" ($global:task.Name -eq "Ackgate daily backup" -and ([datetime]$global:task.Trigger.StartBoundary).ToString("HH:mm") -eq "21:30") "$($global:task.Trigger.StartBoundary)"
     Test-That "A missed time is caught up, also on battery" ($global:task.Settings.StartWhenAvailable -and -not $global:task.Settings.DisallowStartIfOnBatteries)
