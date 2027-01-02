@@ -78,3 +78,10 @@ def test_a_run_that_could_not_be_started_is_tried_again_later(
 
 def test_tries_to_start_a_run_back_off_to_five_minutes() -> None:
     assert [start_retry_delay(n) for n in range(7)] == [15, 30, 60, 120, 240, 300, 300]
+
+
+def test_old_records_are_removed_every_hour() -> None:
+    entry = celery_app.conf.beat_schedule["purge-expired-records"]
+    assert entry["task"] == "retention.purge_expired"
+    assert entry["schedule"] == 3600.0
+    assert "retention.purge_expired" in celery_app.tasks

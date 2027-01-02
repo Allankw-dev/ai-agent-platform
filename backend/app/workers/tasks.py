@@ -76,6 +76,22 @@ async def _fire_due_schedules() -> dict[str, int]:
         return (await fire_due_schedules(maker, celery_dispatcher)).as_dict()
 
 
+@celery_app.task(name="retention.purge_expired", time_limit=300, soft_time_limit=270)
+def purge_expired_task() -> dict[str, int]:
+    """Remove records past their keeping time (every hour, see celery_app.beat_schedule). Safe to
+    repeat or overlap: each run removes only what is old enough, and nothing twice."""
+    return asyncio.run(_purge_expired())
+
+
+async def _purge_expired() -> dict[str, int]:
+    from app.db.session import standalone_sessionmaker
+    from app.services.retention import purge_expired
+
+    async with standalone_sessionmaker() as maker, maker() as session:
+        purged = await purge_expired(session)
+    return {"audit_entries": purged.audit_entries, "deleted_accounts": purged.deleted_accounts}
+
+
 @celery_app.task(
     name="agents.resume_run",
     bind=True,

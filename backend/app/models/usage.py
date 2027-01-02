@@ -90,4 +90,12 @@ class AuditLog(UUIDPrimaryKeyMixin, Base):
     details: Mapped[dict[str, Any]] = json_object()
     created_at: Mapped[datetime] = now_column()
 
-    __table_args__ = (Index("ix_audit_logs_org_id_created_at", "org_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_audit_logs_org_id_created_at", "org_id", "created_at"),
+        # Finds the organizations deleted long enough ago for their log to go (migration 0025).
+        Index(
+            "ix_audit_logs_organization_deleted",
+            "created_at",
+            postgresql_where=text("action = 'organization.deleted'"),
+        ),
+    )

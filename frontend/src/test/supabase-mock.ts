@@ -24,5 +24,6 @@ export async function supabaseFactory(importOriginal: () => Promise<Record<strin
     getSupabase: () => ({ auth }),
     getAccessToken: vi.fn(async () => "test-token"),
     signOut: vi.fn(async () => {}),
+    forgetSession: vi.fn(async () => {}),
   };
 }

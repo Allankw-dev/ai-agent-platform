@@ -6,10 +6,11 @@ from app.core.errors import ApiError
 from app.core.security import AuthClaims
 from app.db.tenancy import use_tenant
 from app.models.identity import User
-from app.repositories import users
+from app.repositories import accounts, users
 
 log = structlog.get_logger()
 
+_DELETED = ApiError(401, "account_deleted", "This account has been deleted.")
 _EMAIL_CONFLICT = ApiError(
     409, "email_conflict", "This email address is already linked to another account."
 )
@@ -23,6 +24,10 @@ async def get_or_provision_user(session: AsyncSession, claims: AuthClaims) -> Us
 
     try:
         if user is None:
+            # A token issued before the account was deleted stays valid for a while: it must not
+            # bring the account back.
+            if await accounts.is_deleted(session, claims.user_id):
+                raise _DELETED
             await users.insert_if_absent(session, claims.user_id, claims.email)
             await session.commit()
             log.info("auth.user_provisioned", user_id=str(claims.user_id))

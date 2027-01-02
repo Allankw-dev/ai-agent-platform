@@ -94,6 +94,12 @@ describe("activity in words", () => {
     expect(describeActivity("org-1", item(member)).parts.at(-1)).toEqual({ name: "Shop" });
   });
 
+  it("tells of a deleted account without saying whose", () => {
+    expect(says({ action: "member.account_deleted", person: null, subject: null })).toBe(
+      "A member deleted their account",
+    );
+  });
+
   it("says when what it was about is gone, name and all", () => {
     const gone = { agent: null, run_id: null, trigger: null, subject: null };
     expect(says({ ...gone, action: "schedule.updated" })).toBe(

@@ -38,3 +38,11 @@ export async function getAccessToken(): Promise<string | null> {
 export async function signOut(): Promise<void> {
   if (isSupabaseConfigured()) await getSupabase().auth.signOut();
 }
+
+/**
+ * Forget the session in this browser only. For an account that was just deleted: its sessions
+ * ended with it, so there is nothing left to sign out of on the server.
+ */
+export async function forgetSession(): Promise<void> {
+  if (isSupabaseConfigured()) await getSupabase().auth.signOut({ scope: "local" });
+}

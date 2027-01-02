@@ -50,6 +50,34 @@ project. Any new feature that grants access based on someone's email must use th
 The API reads the publishable key from `SUPABASE_PUBLISHABLE_KEY` or, if that is unset, the same
 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` the frontend uses, so no extra setting is needed.
 
+## Deleting an account
+
+A signed-in person deletes their own account on the profile page (`DELETE /api/v1/auth/me`, with
+`{"confirm_email": "<their address>"}`). It happens in one transaction, or not at all:
+
+- **Refused while they are the only owner of an organization** (409 `sole_owner`, naming the
+  organizations): they make someone else an owner, or delete the organization, first. Nothing is
+  ever deleted on their behalf. The check takes the same lock as a member leaving, so two owners
+  cannot each leave the other as the last one.
+- **What goes:** their profile and memberships; open and past invitations to their address; their
+  name and address in the activity of every organization they belonged to; and, on Supabase, the
+  sign-in account itself (`auth.users`), which also ends all of its sessions. Each of those
+  organizations' Activity says "A member deleted their account".
+- **What stays:** what they made or ran inside an organization (agents, runs, conversations,
+  connections, keys) belongs to the organization and stays, without their name (`ON DELETE SET
+  NULL`).
+- **A sign-in token issued before the deletion stays valid until it expires** (Supabase access
+  tokens are stateless). The account cannot come back through it: a marker in `deleted_accounts`
+  (the id and the time, nothing else) makes the API answer 401 `account_deleted`. Markers go after
+  30 days, longer than any token lives.
+
+The runtime role still cannot delete people or change the audit log: the owner-run functions of
+migration 0025 do only this, and only for the signed-in person (`app.user_id`).
+
+**Keeping times.** A deleted organization's activity is kept 12 months after the deletion, so what
+happened can still be looked into, and then removed. The worker does this every hour
+(`retention.purge_expired`). Everything else is kept while the organization exists.
+
 ## Trade-offs to know
 
 - Tokens are held by supabase-js in the browser's storage, so a cross-site scripting bug could

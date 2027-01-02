@@ -18,6 +18,7 @@ EXPECTED_TABLES = {
     "deployments",
     "deployment_releases",
     "users",
+    "deleted_accounts",
     "organizations",
     "organization_members",
     "organization_invitations",
