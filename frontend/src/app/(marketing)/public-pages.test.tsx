@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import ApprovalsPage, { metadata as approvalsMetadata } from "@/app/(marketing)/approvals/page";
 import PricingPage, { metadata as pricingMetadata } from "@/app/(marketing)/pricing/page";
+import { metadata as privacyMetadata } from "@/app/(marketing)/privacy/page";
+import { metadata as termsMetadata } from "@/app/(marketing)/terms/page";
 import UseCasePage, {
   generateMetadata,
   generateStaticParams,
@@ -32,6 +34,8 @@ describe("the public pages", () => {
       "/approvals",
       "/pricing",
       "/status",
+      "/privacy",
+      "/terms",
     ]);
   });
 
@@ -39,6 +43,8 @@ describe("the public pages", () => {
     expect(useCasesMetadata.alternates?.canonical).toBe("/use-cases");
     expect(approvalsMetadata.alternates?.canonical).toBe("/approvals");
     expect(pricingMetadata.alternates?.canonical).toBe("/pricing");
+    expect(privacyMetadata.alternates?.canonical).toBe("/privacy");
+    expect(termsMetadata.alternates?.canonical).toBe("/terms");
     for (const starter of STARTERS) {
       const meta = await generateMetadata(params(starter.id));
       expect(meta.alternates?.canonical).toBe(`/use-cases/${starter.id}`);
@@ -61,7 +67,14 @@ describe("the public pages", () => {
     const hrefs = within(footer)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["/use-cases", "/approvals", "/pricing", "/status"]);
+    expect(hrefs).toEqual([
+      "/use-cases",
+      "/approvals",
+      "/pricing",
+      "/status",
+      "/privacy",
+      "/terms",
+    ]);
   });
 });
 

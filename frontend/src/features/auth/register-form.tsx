@@ -177,6 +177,17 @@ export function RegisterForm({ next: nextParam = null }: { next?: string | null 
         <Button type="submit" className="w-full" disabled={pending}>
           {pending ? "Creating account…" : "Create account"}
         </Button>
+        <p className="text-sm text-muted-foreground">
+          By creating an account you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-4">
+            terms
+          </Link>{" "}
+          and the{" "}
+          <Link href="/privacy" className="underline underline-offset-4">
+            privacy policy
+          </Link>
+          .
+        </p>
       </form>
     </AuthCard>
   );

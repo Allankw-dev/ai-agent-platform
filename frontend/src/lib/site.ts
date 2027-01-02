@@ -17,6 +17,8 @@ export const PUBLIC_PAGES: readonly string[] = [
   "/approvals",
   "/pricing",
   "/status",
+  "/privacy",
+  "/terms",
 ];
 
 /**

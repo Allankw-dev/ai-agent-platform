@@ -33,6 +33,15 @@ async function submit(email: string, password: string, confirmation = password) 
 }
 
 describe("RegisterForm", () => {
+  it("points to the terms and the privacy policy before the account is made", () => {
+    render(<RegisterForm />);
+    expect(screen.getByRole("link", { name: "terms" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "privacy policy" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
+  });
+
   it("validates every field", async () => {
     render(<RegisterForm />);
     await submit("", "");

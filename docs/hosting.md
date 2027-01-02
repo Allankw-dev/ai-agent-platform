@@ -88,6 +88,13 @@ Do these once, in order. Never paste a password or key into a chat, an issue or 
    page security policy picks the address up from it).
 8. **UptimeRobot.** A monitor on `/api/v1/health/ready` every 5 minutes.
 
+**The privacy policy and terms** name who runs the site. In Vercel, **Settings**, **Environment
+Variables**, for Production, set `LEGAL_OPERATOR_NAME` (the operator's full name) and
+`LEGAL_CONTACT_EMAIL` (the address people write to about their data). Set both **before** merging
+the pull request that adds the pages: a production build without them stops, and the site that is
+already live stays as it is. They are not secret, since the pages show them, but they are kept out
+of the public code.
+
 Render redeploys on every merge to `main` that changes `backend/`. Migrations are not run by
 Render (the free plan has no pre-deploy step): run step 3 again before merging a pull request
 that adds one.
