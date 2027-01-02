@@ -105,6 +105,11 @@ jobs:
       - name: Build backend image
         run: docker build ./backend
 
+      - name: Back up, restore and compare a database
+        run: |
+          docker build -q -f backend/Dockerfile.prod -t ackgate-api backend
+          bash infrastructure/backup/test.sh ackgate-api
+
   frontend:
     name: Frontend (lint, types, format, tests, build)
     runs-on: ubuntu-latest

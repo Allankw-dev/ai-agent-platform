@@ -99,6 +99,12 @@ Render redeploys on every merge to `main` that changes `backend/`. Migrations ar
 Render (the free plan has no pre-deploy step): run step 3 again before merging a pull request
 that adds one.
 
+## Backups
+
+Supabase's free plan keeps none. `.\scripts\backup.ps1` makes an encrypted one on your computer and
+`.\scripts\backup.ps1 -Drill` proves it can be restored: see `docs/backups.md`. Make one before every
+migration, and every day once real organizations use the service.
+
 ## Moving to a server of our own
 
 When the Oracle account works (home region **Germany Central (Frankfurt)**, next to Supabase):

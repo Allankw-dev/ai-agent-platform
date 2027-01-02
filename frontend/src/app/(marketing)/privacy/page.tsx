@@ -104,7 +104,9 @@ export default function PrivacyPage() {
         </List>
         <p>
           Your data is stored in the European Union, outside Kenya, with providers that protect it
-          under their own data-protection commitments.
+          under their own data-protection commitments. The one exception is backup copies of the
+          database: they are encrypted, and the person responsible keeps them in Kenya too, so that
+          a fault at a provider cannot lose your data.
         </p>
       </Section>
 
