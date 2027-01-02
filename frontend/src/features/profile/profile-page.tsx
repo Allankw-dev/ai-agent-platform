@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Alert } from "@/components/ui/alert";
@@ -90,7 +89,6 @@ function ChangePassword() {
 }
 
 export function ProfilePage() {
-  const router = useRouter();
   const { signOut } = useAuth();
   const { data, error, isPending } = useMe();
 
@@ -117,8 +115,8 @@ export function ProfilePage() {
           <Button
             variant="outline"
             onClick={async () => {
-              router.replace("/");
               await signOut();
+              window.location.replace("/");
             }}
           >
             Sign out
