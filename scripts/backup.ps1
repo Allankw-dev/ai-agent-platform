@@ -2,7 +2,7 @@
 # Backs up the hosted database to this computer, encrypted (docs/backups.md). Needs Docker Desktop.
 #
 #   .\scripts\backup.ps1 -Setup            # once: saves the passwords, then backs up every day
-#   .\scripts\backup.ps1                   # makes a backup now
+#   .\scripts\backup.ps1                   # makes a backup now, and renews the daily task if there is one
 #   .\scripts\backup.ps1 -Drill            # proves the newest backup can be restored (changes nothing)
 #   .\scripts\backup.ps1 -Restore          # puts the newest backup into a new, EMPTY database
 #   .\scripts\backup.ps1 -CopyPassphrase   # copies the passphrase, to keep a copy somewhere else
@@ -13,7 +13,7 @@
 [CmdletBinding(DefaultParameterSetName = "Backup")]
 param(
     [Parameter(ParameterSetName = "Setup", Mandatory)][switch]$Setup,
-    [Parameter(ParameterSetName = "Setup")][ValidatePattern("^([01]\d|2[0-3]):[0-5]\d$")][string]$At = "20:00",
+    [Parameter(ParameterSetName = "Setup")][Parameter(ParameterSetName = "Scheduled")][ValidatePattern("^([01]\d|2[0-3]):[0-5]\d$")][string]$At = "20:00",
     [Parameter(ParameterSetName = "Scheduled", Mandatory)][switch]$Scheduled, # used by the daily task
     [Parameter(ParameterSetName = "Drill", Mandatory)][switch]$Drill,
     [Parameter(ParameterSetName = "Restore", Mandatory)][switch]$Restore,
@@ -32,6 +32,8 @@ $taskName = "Ackgate daily backup"
 $appFolder = Join-Path $env:LOCALAPPDATA "Ackgate"
 $settingsFile = Join-Path $appFolder "backup.clixml"
 $logFile = Join-Path $appFolder "last-backup.log"
+$doneFile = Join-Path $appFolder "last-success" # when a daily run last made a backup and tested it
+$warnedFile = Join-Path $appFolder "last-warning"
 
 function Write-Line {
     param([string]$Text, [string]$Color = "Gray")
@@ -146,13 +148,19 @@ function Invoke-Drill {
 # ---------- every day ----------
 
 function Register-DailyBackup {
-    $arguments = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass " +
-        "-File `"$PSCommandPath`" -Scheduled -Folder `"$Folder`""
+    # Without "conhost --headless" a window opens, whatever -WindowStyle says, and closing it ends the
+    # backup halfway.
+    $arguments = "--headless `"$((Get-Command pwsh).Source)`" -NoProfile -NonInteractive " +
+        "-ExecutionPolicy Bypass -File `"$PSCommandPath`" -Scheduled -At $At -Folder `"$Folder`""
+    # Every hour it looks whether the day's backup was made: a run may have been cut off.
+    $trigger = New-ScheduledTaskTrigger -Daily -At $At
+    $trigger.Repetition = (New-ScheduledTaskTrigger -Once -At $At -RepetitionInterval (New-TimeSpan -Hours 1) `
+            -RepetitionDuration (New-TimeSpan -Hours 23)).Repetition
     $task = @{
         TaskName    = $taskName
         Description = "Encrypted backup of the Ackgate database, tested each time (docs/backups.md)."
-        Action      = New-ScheduledTaskAction -Execute (Get-Command pwsh).Source -Argument $arguments
-        Trigger     = New-ScheduledTaskTrigger -Daily -At $At
+        Action      = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument $arguments
+        Trigger     = $trigger
         # A computer that was off at that time makes the backup as soon as it is on again.
         Settings    = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
             -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3)
@@ -160,9 +168,34 @@ function Register-DailyBackup {
     Register-ScheduledTask @task -Force | Out-Null
 }
 
+# After an update of this script the task in Windows is still the old one: a backup by hand renews it.
+# One that keeps its backups in another folder is left alone.
+function Update-DailyBackup {
+    $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    if (-not $task -or -not $task.Actions[0].Arguments.Contains("-Folder `"$Folder`"")) { return }
+    $script:At = ([datetime]$task.Triggers[0].StartBoundary).ToString("HH:mm")
+    Register-DailyBackup
+    Write-Line "The daily backup is on, at $At."
+}
+
+# The time of day has come since this file was last written (or it does not exist).
+function Test-Due {
+    param([string]$MarkFile)
+    $due = [datetime]::Today.Add([timespan]$At)
+    if ($due -gt (Get-Date)) { $due = $due.AddDays(-1) }
+    return -not (Test-Path -LiteralPath $MarkFile) -or (Get-Item -LiteralPath $MarkFile).LastWriteTime -lt $due
+}
+
+function Set-Mark {
+    param([string]$MarkFile)
+    Set-Content -LiteralPath $MarkFile -Value (Get-Date -Format s)
+}
+
 # Nobody watches the daily run, so a failure must come to the person: silence would look like safety.
 function Show-Failure {
     param([string]$Message)
+    if (-not (Test-Due $warnedFile)) { return } # once a day is enough
+    Set-Mark $warnedFile
     $newest = Get-NewestBackup
     $last = $newest ? "The newest backup is from $($newest.LastWriteTime.ToString('d MMMM, HH:mm'))." : "There is no backup yet."
     $text = "Today's Ackgate backup failed. $last`n`n$Message`n`nDetails: $logFile"
@@ -170,6 +203,7 @@ function Show-Failure {
 }
 
 function Invoke-ScheduledBackup {
+    if (-not (Test-Due $doneFile)) { return }
     New-Item -ItemType Directory -Force -Path $appFolder | Out-Null
     Set-Content -LiteralPath $logFile -Value "Started $(Get-Date -Format s)"
     $waits = 60, 300 # seconds: after waking up, the network and Docker may need a moment
@@ -180,6 +214,7 @@ function Invoke-ScheduledBackup {
             Start-Docker
             Invoke-Backup $address $passphrase
             Invoke-Drill (Get-NewestBackup) $passphrase
+            Set-Mark $doneFile
             return
         }
         catch {
@@ -227,6 +262,7 @@ try {
             Start-Docker
             Invoke-Backup $address $passphrase
             Write-Line "Folder: $Folder"
+            Update-DailyBackup
         }
         "Drill" {
             $backup = Get-BackupFile
