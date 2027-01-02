@@ -101,8 +101,8 @@ on a Kenyan mobile network is checked once the service is hosted.
 - **The rest of the load plan**, which needs the machine for hours: a rush (600 people arriving 10 a
   second, 15 minutes), a spike (2,000 people at 50 a second, 2 minutes) and a soak (200 people for 2
   hours). Commands are in `loadtest/run.ps1`. Then the steady test again on the server.
-- **A backup and a drill of the hosted database**, timed: `.\scripts\backup.ps1`, then
-  `.\scripts\backup.ps1 -Drill` (`docs/backups.md`). Both are tested in CI on a made-up database.
+- **A backup and a drill of the hosted database**, timed: `.\scripts\backup.ps1 -Setup` does both
+  and then repeats them every day (`docs/backups.md`). CI tests them on a made-up database.
 - **Watch `orjson`** for a fixed release. Dependabot opens a pull request when one appears.
 - **An independent review** before paying customers. Start that person from `docs/security.md`
   and this file.

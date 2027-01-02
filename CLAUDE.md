@@ -22,10 +22,11 @@ phase order and engineering rules. Where it and this file disagree, ask.
 
 ## Commands
 All checks on this computer: `.\scripts\check.ps1` (`-Quick` skips the slow ones, `-E2E` adds the
-browser tests). GitHub Actions is not running for now, so use this before merging.
+browser tests). GitHub Actions runs most of them on every pull request.
 
-Backups: `.\scripts\backup.ps1` (encrypted copy of the hosted database), `-Drill` (prove it restores),
-`-Restore` (into a new database). See `docs/backups.md`; `bash infrastructure/backup/test.sh` tests it.
+Backups: `.\scripts\backup.ps1 -Setup` (once: saves the passwords, encrypted by Windows, and backs up every
+day), no option (back up now), `-Drill` (prove it restores), `-Restore` (into a new database). See
+`docs/backups.md`. Tests: `bash infrastructure/backup/test.sh` (also in CI), `scripts/backup.tests.ps1`.
 
 Stack: `cp .env.example .env` then `docker compose up --build` (API :8000, web :3000; both changeable with `API_PORT` / `WEB_PORT` in `.env`).
 

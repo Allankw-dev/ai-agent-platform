@@ -1,36 +1,68 @@
-#Requires -Version 7.1
+#Requires -Version 7.2
 # Backs up the hosted database to this computer, encrypted (docs/backups.md). Needs Docker Desktop.
 #
-#   .\scripts\backup.ps1 -NewPassphrase    # once: makes the passphrase and copies it
-#   .\scripts\backup.ps1                   # makes a backup
+#   .\scripts\backup.ps1 -Setup            # once: saves the passwords, then backs up every day
+#   .\scripts\backup.ps1                   # makes a backup now
 #   .\scripts\backup.ps1 -Drill            # proves the newest backup can be restored (changes nothing)
 #   .\scripts\backup.ps1 -Restore          # puts the newest backup into a new, EMPTY database
+#   .\scripts\backup.ps1 -CopyPassphrase   # copies the passphrase, to keep a copy somewhere else
+#   .\scripts\backup.ps1 -TurnOff          # stops the daily backup and forgets the database password
 #
-# -File picks another backup for -Drill and -Restore; -Folder another folder. Passwords are asked
-# for at hidden prompts and are not saved, shown, or put on a command line.
+# The passwords are saved encrypted by Windows (DPAPI): only this Windows user on this computer can
+# read them. They are never shown, logged or put on a command line.
 [CmdletBinding(DefaultParameterSetName = "Backup")]
 param(
-    [Parameter(ParameterSetName = "NewPassphrase", Mandatory)][switch]$NewPassphrase,
+    [Parameter(ParameterSetName = "Setup", Mandatory)][switch]$Setup,
+    [Parameter(ParameterSetName = "Setup")][ValidatePattern("^([01]\d|2[0-3]):[0-5]\d$")][string]$At = "20:00",
+    [Parameter(ParameterSetName = "Scheduled", Mandatory)][switch]$Scheduled, # used by the daily task
     [Parameter(ParameterSetName = "Drill", Mandatory)][switch]$Drill,
     [Parameter(ParameterSetName = "Restore", Mandatory)][switch]$Restore,
+    [Parameter(ParameterSetName = "CopyPassphrase", Mandatory)][switch]$CopyPassphrase,
+    [Parameter(ParameterSetName = "TurnOff", Mandatory)][switch]$TurnOff,
     [Parameter(ParameterSetName = "Drill")][Parameter(ParameterSetName = "Restore")][string]$File,
     [string]$Folder = (Join-Path $HOME "AckgateBackups")
 )
 
 $ErrorActionPreference = "Stop"
+# The daily run starts in another folder, so a relative path would mean another place there.
+$Folder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder).TrimEnd("\")
 $image = "postgres:17"
 $scripts = Join-Path (Split-Path $PSScriptRoot -Parent) "infrastructure"
+$taskName = "Ackgate daily backup"
+$appFolder = Join-Path $env:LOCALAPPDATA "Ackgate"
+$settingsFile = Join-Path $appFolder "backup.clixml"
+$logFile = Join-Path $appFolder "last-backup.log"
 
-function Stop-WithMessage {
-    param([string]$Message)
-    Write-Host $Message -ForegroundColor Red
-    exit 1
+function Write-Line {
+    param([string]$Text, [string]$Color = "Gray")
+    Write-Host $Text -ForegroundColor $Color
+    if ($Scheduled) { Add-Content -LiteralPath $logFile -Value $Text }
+}
+
+# ---------- saved passwords ----------
+
+function Get-Saved {
+    param([ValidateSet("Address", "Passphrase")][string]$Name)
+    if (-not (Test-Path -LiteralPath $settingsFile)) { return $null }
+    $secret = (Import-Clixml -LiteralPath $settingsFile)[$Name]
+    if ($secret) { return ConvertFrom-SecureString $secret -AsPlainText }
+}
+
+function Save-Settings {
+    param([string]$Address, [string]$Passphrase)
+    $settings = @{}
+    if ($Address) { $settings.Address = ConvertTo-SecureString $Address -AsPlainText -Force }
+    if ($Passphrase) { $settings.Passphrase = ConvertTo-SecureString $Passphrase -AsPlainText -Force }
+    New-Item -ItemType Directory -Force -Path $appFolder | Out-Null
+    # Written beside it first: a power cut must not leave half a file where the passphrase was.
+    Export-Clixml -InputObject $settings -LiteralPath "$settingsFile.new"
+    Move-Item -LiteralPath "$settingsFile.new" -Destination $settingsFile -Force
 }
 
 function Read-Secret {
     param([string]$Prompt)
     $value = (Read-Host $Prompt -MaskInput).Trim()
-    if (-not $value) { Stop-WithMessage "Nothing was entered." }
+    if (-not $value) { throw "Nothing was entered." }
     return $value
 }
 
@@ -38,70 +70,198 @@ function Read-Secret {
 function Read-DatabaseAddress {
     $address = (Read-Host "Session pooler address from Supabase, Connect (with [YOUR-PASSWORD] in it)").Trim()
     if (-not $address.Contains("[YOUR-PASSWORD]")) {
-        Stop-WithMessage "Copy the address while it still says [YOUR-PASSWORD]; the password is asked for next."
+        throw "Copy the address while it still says [YOUR-PASSWORD]; the password is asked for next."
     }
     $password = Read-Secret "Password of the postgres user"
     return $address.Replace("[YOUR-PASSWORD]", [uri]::EscapeDataString($password))
 }
 
+function Get-Passphrase {
+    $saved = Get-Saved Passphrase
+    if ($saved) { return $saved }
+    return Read-Secret "Backup passphrase"
+}
+
+# ---------- backups ----------
+
+function Get-NewestBackup {
+    Get-ChildItem -Path $Folder -Filter "ackgate-*.dump.gpg" -ErrorAction SilentlyContinue |
+        Sort-Object Name | Select-Object -Last 1
+}
+
 function Get-BackupFile {
     if ($File) {
-        if (-not (Test-Path -LiteralPath $File -PathType Leaf)) { Stop-WithMessage "There is no file $File." }
+        if (-not (Test-Path -LiteralPath $File -PathType Leaf)) { throw "There is no file $File." }
         return Get-Item -LiteralPath $File
     }
-    $newest = Get-ChildItem -Path $Folder -Filter "ackgate-*.dump.gpg" -ErrorAction SilentlyContinue |
-        Sort-Object Name | Select-Object -Last 1
-    if (-not $newest) { Stop-WithMessage "There is no backup in $Folder yet." }
+    $newest = Get-NewestBackup
+    if (-not $newest) { throw "There is no backup in $Folder yet." }
     return $newest
+}
+
+function Start-Docker {
+    docker info --format "{{.ServerVersion}}" *> $null
+    if ($LASTEXITCODE -eq 0) { return }
+    Write-Line "Starting Docker Desktop..."
+    docker desktop start --timeout 300 *> $null
+    docker info --format "{{.ServerVersion}}" *> $null
+    if ($LASTEXITCODE -ne 0) { throw "Docker Desktop did not start. Open it, then try again." }
 }
 
 # Runs one of infrastructure/backup/*.sh. The secrets travel as environment variables.
 function Invoke-BackupScript {
-    param([string]$BackupFolder, [string[]]$Script, [string[]]$Options = @())
-    docker run --rm @Options -e BACKUP_PASSPHRASE -v "${scripts}:/infrastructure:ro" `
-        -v "${BackupFolder}:/backups" $image bash @Script
-    if ($LASTEXITCODE -ne 0) { exit 1 }
+    param(
+        [string]$BackupFolder, [string[]]$Script, [string]$Passphrase,
+        [string]$Address, [string[]]$Options = @()
+    )
+    try {
+        $env:BACKUP_PASSPHRASE = $Passphrase
+        if ($Address) {
+            $env:DATABASE_URL = $Address
+            $Options += "-e", "DATABASE_URL"
+        }
+        docker run --rm @Options -e BACKUP_PASSPHRASE -v "${scripts}:/infrastructure:ro" `
+            -v "${BackupFolder}:/backups" $image bash @Script 2>&1 | ForEach-Object { Write-Line "$_" }
+        if ($LASTEXITCODE -ne 0) { throw "That did not work; the reason is above." }
+    }
+    finally {
+        Remove-Item Env:DATABASE_URL, Env:BACKUP_PASSPHRASE -ErrorAction SilentlyContinue
+    }
 }
 
-if ($NewPassphrase) {
-    $bytes = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
-    Set-Clipboard ([Convert]::ToHexString($bytes).ToLowerInvariant())
-    Write-Host "A new passphrase is on the clipboard. Save it in your password manager now as"
-    Write-Host """Ackgate backup passphrase"", then clear the clipboard: Set-Clipboard "" """
-    Write-Host "Without it nobody, including you, can open the backups." -ForegroundColor Yellow
-    exit 0
+function Invoke-Backup {
+    param([string]$Address, [string]$Passphrase)
+    New-Item -ItemType Directory -Force -Path $Folder | Out-Null
+    Invoke-BackupScript $Folder "/infrastructure/backup/backup.sh" $Passphrase $Address
 }
 
-docker info --format "{{.ServerVersion}}" *> $null
-if ($LASTEXITCODE -ne 0) { Stop-WithMessage "Docker Desktop is not running. Start it first." }
+function Invoke-Drill {
+    param([System.IO.FileInfo]$Backup, [string]$Passphrase)
+    Invoke-BackupScript $Backup.DirectoryName "/infrastructure/backup/drill.sh", "/backups/$($Backup.Name)" `
+        $Passphrase -Options "--network", "none"
+}
+
+# ---------- every day ----------
+
+function Register-DailyBackup {
+    $arguments = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass " +
+        "-File `"$PSCommandPath`" -Scheduled -Folder `"$Folder`""
+    $task = @{
+        TaskName    = $taskName
+        Description = "Encrypted backup of the Ackgate database, tested each time (docs/backups.md)."
+        Action      = New-ScheduledTaskAction -Execute (Get-Command pwsh).Source -Argument $arguments
+        Trigger     = New-ScheduledTaskTrigger -Daily -At $At
+        # A computer that was off at that time makes the backup as soon as it is on again.
+        Settings    = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
+            -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3)
+    }
+    Register-ScheduledTask @task -Force | Out-Null
+}
+
+# Nobody watches the daily run, so a failure must come to the person: silence would look like safety.
+function Show-Failure {
+    param([string]$Message)
+    $newest = Get-NewestBackup
+    $last = $newest ? "The newest backup is from $($newest.LastWriteTime.ToString('d MMMM, HH:mm'))." : "There is no backup yet."
+    $text = "Today's Ackgate backup failed. $last`n`n$Message`n`nDetails: $logFile"
+    (New-Object -ComObject WScript.Shell).Popup($text, 3600, "Ackgate backup", 0x30) | Out-Null
+}
+
+function Invoke-ScheduledBackup {
+    New-Item -ItemType Directory -Force -Path $appFolder | Out-Null
+    Set-Content -LiteralPath $logFile -Value "Started $(Get-Date -Format s)"
+    $waits = 60, 300 # seconds: after waking up, the network and Docker may need a moment
+    for ($try = 0; ; $try++) {
+        try {
+            $address, $passphrase = (Get-Saved Address), (Get-Saved Passphrase)
+            if (-not $address -or -not $passphrase) { throw "No saved passwords. Run scripts\backup.ps1 -Setup." }
+            Start-Docker
+            Invoke-Backup $address $passphrase
+            Invoke-Drill (Get-NewestBackup) $passphrase
+            return
+        }
+        catch {
+            Write-Line $_.Exception.Message
+            if ($try -ge $waits.Count) { Show-Failure $_.Exception.Message; throw }
+            Start-Sleep -Seconds $waits[$try]
+        }
+    }
+}
+
+function Invoke-Setup {
+    $passphrase = Get-Saved Passphrase
+    if (-not $passphrase) {
+        if (Get-NewestBackup) {
+            $passphrase = Read-Secret "Passphrase of the backups already in $Folder"
+        }
+        else {
+            $bytes = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+            $passphrase = [Convert]::ToHexString($bytes).ToLowerInvariant()
+        }
+    }
+    $address = Read-DatabaseAddress
+    # Saved before it is used: no backup may exist that only a lost passphrase opens. The address is
+    # saved once it has worked, so a typing mistake does not replace one that does.
+    Save-Settings (Get-Saved Address) $passphrase
+    Start-Docker
+    Invoke-Backup $address $passphrase
+    Save-Settings $address $passphrase
+    Invoke-Drill (Get-NewestBackup) $passphrase
+    Register-DailyBackup
+    Write-Line ""
+    Write-Line "Done. A backup is made and tested every day at $At, or when this computer is next on." Green
+    Write-Line "You only hear about it if one fails. The backups are in $Folder."
+    Write-Line "Keep one copy of the passphrase away from this computer: .\scripts\backup.ps1 -CopyPassphrase" Yellow
+}
 
 try {
-    if ($Drill -or $Restore) {
-        $backup = Get-BackupFile
-        Write-Host "Backup: $($backup.FullName)"
-        $target = "/backups/$($backup.Name)"
+    switch ($PSCmdlet.ParameterSetName) {
+        "Setup" { Invoke-Setup }
+        "Scheduled" { Invoke-ScheduledBackup }
+        "Backup" {
+            $address = Get-Saved Address
+            if (-not $address) { $address = Read-DatabaseAddress }
+            $passphrase = Get-Passphrase
+            Start-Docker
+            Invoke-Backup $address $passphrase
+            Write-Line "Folder: $Folder"
+        }
+        "Drill" {
+            $backup = Get-BackupFile
+            Write-Line "Backup: $($backup.FullName)"
+            $passphrase = Get-Passphrase
+            Start-Docker
+            Invoke-Drill $backup $passphrase
+        }
+        "Restore" {
+            $backup = Get-BackupFile
+            Write-Line "Backup: $($backup.FullName)"
+            Write-Line "The target must be a new, empty database where infrastructure/supabase/setup.sql was run."
+            $address = Read-DatabaseAddress # never the saved one: that is the database we back up
+            $passphrase = Get-Passphrase
+            Start-Docker
+            Invoke-BackupScript $backup.DirectoryName "/infrastructure/backup/restore.sh", "/backups/$($backup.Name)" `
+                $passphrase $address
+        }
+        "CopyPassphrase" {
+            $passphrase = Get-Saved Passphrase
+            if (-not $passphrase) { throw "No passphrase is saved yet. Run scripts\backup.ps1 -Setup." }
+            Set-Clipboard $passphrase
+            Write-Line "The passphrase is on the clipboard. Paste it where only you can read it, away from this"
+            Write-Line "computer, then clear the clipboard: Set-Clipboard "" """
+        }
+        "TurnOff" {
+            Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+            # The passphrase stays: without it the backups already made could not be opened.
+            $passphrase = Get-Saved Passphrase
+            if ($passphrase) { Save-Settings -Passphrase $passphrase }
+            Write-Line "The daily backup is off and the database password is forgotten."
+            Write-Line "The passphrase and the backups in $Folder are kept."
+        }
     }
-    if ($Restore) {
-        Write-Host "The target must be a new, empty database where infrastructure/supabase/setup.sql was run."
-        $env:DATABASE_URL = Read-DatabaseAddress
-    }
-    elseif (-not $Drill) {
-        New-Item -ItemType Directory -Force -Path $Folder | Out-Null
-        $env:DATABASE_URL = Read-DatabaseAddress
-    }
-    $env:BACKUP_PASSPHRASE = Read-Secret "Backup passphrase"
-
-    if ($Drill) {
-        Invoke-BackupScript $backup.DirectoryName "/infrastructure/backup/drill.sh", $target "--network", "none"
-    }
-    elseif ($Restore) {
-        Invoke-BackupScript $backup.DirectoryName "/infrastructure/backup/restore.sh", $target "-e", "DATABASE_URL"
-    }
-    else {
-        Invoke-BackupScript (Resolve-Path $Folder).Path "/infrastructure/backup/backup.sh" "-e", "DATABASE_URL"
-        Write-Host "Folder: $Folder"
-    }
+    exit 0
 }
-finally {
-    Remove-Item Env:DATABASE_URL, Env:BACKUP_PASSPHRASE -ErrorAction SilentlyContinue
+catch {
+    Write-Host $_.Exception.Message -ForegroundColor Red
+    exit 1
 }
