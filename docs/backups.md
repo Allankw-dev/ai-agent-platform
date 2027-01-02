@@ -12,9 +12,10 @@ On Windows, in PowerShell 7, with Docker Desktop installed. Once:
 ```
 
 It asks for the session pooler address (Supabase, **Connect**; copy it while it still says
-`[YOUR-PASSWORD]`) and the password of `postgres`, and makes up the backup passphrase itself. It then
-makes the first backup, runs the drill on it, and from then on does both **every day at 20:00**
-(`-At 07:30` for another time). If the computer is off at that time, it happens when it is next on.
+`[YOUR-PASSWORD]` or `[YOUR-DATABASE-PASSWORD]`) and the password of `postgres`, and makes up the backup
+passphrase itself. It then makes the first backup, runs the drill on it, and from then on does both
+**every day at 20:00** (`-At 07:30` for another time). If the computer is off at that time, it happens
+when it is next on.
 
 You only hear about it when a day fails: after three tries a window says why, and how old the newest
 backup is. The last run is written to `%LOCALAPPDATA%\Ackgate\last-backup.log`.
