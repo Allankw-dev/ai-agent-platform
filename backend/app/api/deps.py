@@ -27,17 +27,21 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 @lru_cache
-def _build_verifier(supabase_url: str, audience: str) -> TokenVerifier:
-    issuer = f"{supabase_url}/auth/v1"
-    keys = jwt.PyJWKClient(f"{issuer}/.well-known/jwks.json", cache_keys=True, timeout=5)
-    return TokenVerifier(keys, issuer=issuer, audience=audience)
+def _build_verifier(supabase_url: str, reached_at: str, audience: str) -> TokenVerifier:
+    keys_url = f"{reached_at}/auth/v1/.well-known/jwks.json"
+    keys = jwt.PyJWKClient(keys_url, cache_keys=True, timeout=5)
+    return TokenVerifier(keys, issuer=f"{supabase_url}/auth/v1", audience=audience)
 
 
 def get_token_verifier() -> TokenVerifier:
     settings = get_settings()
     if not settings.supabase_url:
         raise ApiError(503, "auth_not_configured", "Authentication is not configured.")
-    return _build_verifier(settings.supabase_url.rstrip("/"), settings.supabase_jwt_audience)
+    return _build_verifier(
+        settings.supabase_url.rstrip("/"),
+        (settings.supabase_internal_url or settings.supabase_url).rstrip("/"),
+        settings.supabase_jwt_audience,
+    )
 
 
 def get_auth_server() -> AuthServer:
@@ -45,7 +49,8 @@ def get_auth_server() -> AuthServer:
     key = settings.supabase_publishable_key
     if not settings.supabase_url or key is None:
         raise ApiError(503, "auth_not_configured", "Authentication is not configured.")
-    return SupabaseAuthServer(settings.supabase_url, key.get_secret_value())
+    reached_at = settings.supabase_internal_url or settings.supabase_url
+    return SupabaseAuthServer(reached_at, key.get_secret_value())
 
 
 def get_claims(

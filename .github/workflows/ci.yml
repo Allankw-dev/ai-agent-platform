@@ -110,6 +110,14 @@ jobs:
           docker build -q -f backend/Dockerfile.prod -t ackgate-api backend
           bash infrastructure/backup/test.sh ackgate-api
 
+  self-host:
+    name: Self-hosting (install, use, lose and restore a server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 infrastructure/self-host/test.py
+
   frontend:
     name: Frontend (lint, types, format, tests, build)
     runs-on: ubuntu-latest

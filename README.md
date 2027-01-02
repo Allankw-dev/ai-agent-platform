@@ -39,6 +39,17 @@ docker compose up -d --force-recreate api worker
   (see `.env.example`) and run `docker compose up -d`. The links above then use your port.
 - Tests: `docker compose exec api pytest`
 
+## Run it on your own server
+
+The whole product on one machine, sign-in included, with no account at any other service:
+[docs/self-hosting.md](docs/self-hosting.md). To try it on your computer:
+
+```bash
+cd infrastructure/self-host
+bash setup.sh http://localhost:8080
+docker compose up -d --build
+```
+
 ## Status
 
 Phases 1 (foundation), 2 (accounts, organizations, roles, invitations), 3 (agents, engine, runs)
@@ -64,5 +75,5 @@ service for others, you must offer them its source code under the same licence.
 
 - `backend/`: FastAPI, SQLAlchemy, Alembic, Celery workers
 - `frontend/`: Next.js app
-- `infrastructure/`: Docker and deployment config
+- `infrastructure/`: Docker and deployment config; `self-host/` is a complete server
 - `docs/`: architecture, ER diagram
