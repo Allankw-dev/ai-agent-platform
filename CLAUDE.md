@@ -30,6 +30,10 @@ day), no option (back up now), `-Drill` (prove it restores), `-Restore` (into a 
 
 Stack: `cp .env.example .env` then `docker compose up --build` (API :8000, web :3000; both changeable with `API_PORT` / `WEB_PORT` in `.env`).
 
+Self-hosted edition: `infrastructure/self-host/` (the whole product with its own sign-in server; guide in
+`docs/self-hosting.md`). `python infrastructure/self-host/test.py` installs it, uses it, loses it and restores it
+(also in CI). A new setting the server needs goes in its `compose.yml` too.
+
 Backend (in `backend/`, Python 3.12 pinned, managed by uv):
 - `uv sync`, `uv run ruff check .`, `uv run ruff format .`, `uv run mypy app tests`
 - `docker compose exec api alembic upgrade head`, `alembic check` (models vs migrations)

@@ -33,6 +33,10 @@ which prevents open redirects.
 - Supabase's built-in email sender is rate limited and meant for development. Configure your own
   SMTP provider before real users sign up.
 
+On a self-hosted server the same sign-in server runs beside the API and is set up by
+`infrastructure/self-host/compose.yml`. `SUPABASE_URL` is then the site's own address, which tokens name
+as their issuer, and `SUPABASE_INTERNAL_URL` is where the API itself reaches it (unset on Supabase).
+
 ## Email confirmation and invitations
 
 An invitation is bound to an email address, so accepting one trusts "this person owns this

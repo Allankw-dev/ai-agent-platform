@@ -114,8 +114,9 @@ The last one decides whether to spend more on reach.
 - **Google's terms for free Gemini quota.** Archived versions say free-tier content may be read by
   people and used to improve products, and that the free tier may not serve users in the EEA, UK or
   Switzerland. Check the current terms; the hosted service should use a billing-enabled key.
-- **Self-hosting needs Supabase for sign-in.** Running Supabase's own open-source auth server must
-  be tested before claiming that no hosted account is required.
+- **Self-hosted sign-in** runs Supabase's own open-source auth server, so no hosted account is needed.
+  Tested from install to restore on every pull request (`docs/self-hosting.md`). Its version is pinned:
+  raise it on purpose, and run that test.
 - **No free trial** means a new user needs an AI key before the first run. Google AI Studio gives one
   without a card; watch in the beta whether people stop at that step.
 - **Support load** from self-hosters. Community support by default; paid support is separate.

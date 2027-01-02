@@ -107,7 +107,8 @@ encrypted one every day and proves that it can be restored (`docs/backups.md`). 
 
 ## Moving to a server of our own
 
-When the Oracle account works (home region **Germany Central (Frankfurt)**, next to Supabase):
-run the three services from `docker-compose.yml` with `backend/Dockerfile.prod`, a Redis that
-keeps its data, and the same environment values; then point `NEXT_PUBLIC_API_URL` at the new
-address and delete the Render services.
+`infrastructure/self-host/` is a complete server, with its own database and sign-in
+(`docs/self-hosting.md`). To move only the backend and keep Supabase, when the Oracle account works
+(home region **Germany Central (Frankfurt)**, next to Supabase): copy its `api`, `worker`, `scheduler`,
+`redis` and `proxy` into a compose file with the environment values Render has now; then point
+`NEXT_PUBLIC_API_URL` at the new address and delete the Render services.

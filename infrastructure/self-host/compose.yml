@@ -1,0 +1,192 @@
+# Ackgate on a server of your own, sign-in included: docs/self-hosting.md.
+#
+#   bash setup.sh https://ackgate.example.com     # once: makes .env with new passwords and keys
+#   docker compose up -d --build
+#
+# Only the proxy can be reached from outside. It gets and renews the https certificate by itself.
+name: ackgate
+
+x-service: &service
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-backend: &backend
+  <<: *service
+  image: ackgate-api
+  environment: &backend-env
+    APP_ENV: production
+    DATABASE_URL: postgresql+psycopg://agent_app:${APP_DB_PASSWORD}@db:5432/postgres
+    REDIS_URL: redis://redis:6379/0
+    FRONTEND_URL: ${SITE_URL}
+    CORS_ORIGINS: '["${SITE_URL}"]'
+    SUPABASE_URL: ${SITE_URL}
+    SUPABASE_INTERNAL_URL: http://proxy:9000
+    # Our own sign-in server asks for no such key; the clients insist on sending one.
+    SUPABASE_PUBLISHABLE_KEY: self-hosted
+    CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY}
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
+services:
+  proxy:
+    <<: *service
+    image: caddy:2.11.9-alpine
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      PROXY_ADDRESS: ${PROXY_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+      auth: { condition: service_healthy }
+
+  web:
+    <<: *service
+    image: ackgate-web
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile.prod
+      # These end up inside the pages, so a change needs a new build (--build).
+      args:
+        SITE_URL: ${SITE_URL}
+        LEGAL_OPERATOR_NAME: ${LEGAL_OPERATOR_NAME:-}
+        LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  api:
+    <<: *backend
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile.prod
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips "*"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *backend
+    command: celery -A app.workers.celery_app worker --loglevel=warning --concurrency=${WORKER_CONCURRENCY:-2}
+    # Time to finish or hand over the runs in progress when it is stopped or updated.
+    stop_grace_period: 60s
+
+  # Starts schedules and takes over the runs of a worker that died. Keep exactly one.
+  scheduler:
+    <<: *backend
+    command: celery -A app.workers.celery_app beat --loglevel=warning --schedule /tmp/celerybeat-schedule
+
+  # Brings the tables up to date, as their owner, then ends. Runs at every start.
+  migrate:
+    image: ackgate-api
+    logging: *logging
+    command: alembic upgrade head
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+    depends_on:
+      db: { condition: service_healthy }
+      auth: { condition: service_healthy }
+
+  # Supabase's open-source sign-in server: accounts, passwords, sessions and the emails about them.
+  auth:
+    <<: *service
+    image: public.ecr.aws/supabase/gotrue:v2.197.0
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${SITE_URL}
+      GOTRUE_SITE_URL: ${SITE_URL}
+      GOTRUE_URI_ALLOW_LIST: ${SITE_URL}/**
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${AUTH_DB_PASSWORD}@db:5432/postgres
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_JWT_SECRET: ${AUTH_JWT_SECRET}
+      GOTRUE_JWT_KEYS: ${AUTH_JWT_KEYS}
+      GOTRUE_JWT_ISSUER: ${SITE_URL}/auth/v1
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGN_UP:-false}
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: 8
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:?fill in the mail server in .env first (docs/self-hosting.md)}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-587}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASSWORD:-}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_FROM:?fill in the address mail is sent from in .env first}
+      GOTRUE_SMTP_SENDER_NAME: Ackgate
+      # The proxy names the real caller here and drops whatever the caller wrote in it.
+      GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
+      GOTRUE_LOG_LEVEL: warn
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9999/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    <<: *service
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup.sh first, it makes .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./database.sh:/docker-entrypoint-initdb.d/database.sh:ro
+      - ../supabase/setup.sql:/setup.sql:ro
+    healthcheck:
+      # Over the network: while the first start is still preparing the database, only the socket answers.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    stop_grace_period: 60s
+
+  # Holds the queue and the rate limits. Writes to disk, so waiting work survives a restart.
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    volumes: ["queue:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Not started with the rest: docker compose run --rm backup
+  backup:
+    profiles: ["tools"]
+    image: postgres:17
+    command: bash /infrastructure/backup/backup.sh
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE}
+      PGSSLMODE: disable # the database is next to it, on a network of their own
+    volumes:
+      - ..:/infrastructure:ro
+      - ./backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  database:
+  queue:
+  certificates:

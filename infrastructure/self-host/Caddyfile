@@ -1,0 +1,33 @@
+# One address for everything: the website, the API and sign-in. See docs/self-hosting.md.
+{
+	admin off
+}
+
+(sign-in) {
+	# The sign-in server answers at its root.
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+}
+
+{$PROXY_ADDRESS} {
+	encode zstd gzip
+
+	# Nobody manages accounts over the internet.
+	handle /auth/v1/admin/* {
+		respond 404
+	}
+	import sign-in
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# For the API only, inside the server: this port is not published.
+http://proxy:9000 {
+	import sign-in
+}

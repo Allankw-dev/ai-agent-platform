@@ -6,7 +6,8 @@ import { securityHeaders } from "./src/lib/security-headers";
 const pollIntervalMs = Number(process.env.WATCH_POLL_MS) || undefined;
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Only what the server needs, for frontend/Dockerfile.prod. Vercel and development leave it unset.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   cacheComponents: true,
   poweredByHeader: false,
   async headers() {

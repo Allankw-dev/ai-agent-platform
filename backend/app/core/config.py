@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     # Supabase Auth. The API only needs the project URL: tokens are verified against the
     # project's public keys (JWKS), so no secret is required here.
     supabase_url: str | None = None
+    # Where this server itself reaches the sign-in service, if not at the public address above: on a
+    # self-hosted server both run side by side (docs/self-hosting.md). Tokens must still name the
+    # public address as their issuer.
+    supabase_internal_url: str | None = None
     supabase_jwt_audience: str = "authenticated"
     # The publishable key is public by design (it ships in the browser). The API uses it only to
     # ask Supabase's Auth server whether a user's email is confirmed. The same value as the

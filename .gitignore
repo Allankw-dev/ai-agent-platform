@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+infrastructure/self-host/backups/
 
 # Python
 __pycache__/
