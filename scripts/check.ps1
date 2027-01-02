@@ -49,6 +49,7 @@ try {
         Invoke-Check "Backend tests" { docker compose exec -T -e REQUIRE_DB=1 api pytest -q }
         Invoke-Check "Compose file" { docker compose config --quiet }
         Invoke-Check "Backend image" { docker build --quiet ./backend }
+        Invoke-Check "Automatic backups" { pwsh -NoProfile -File ./scripts/backup.tests.ps1 }
     }
 
     Push-Location (Join-Path $root "frontend")

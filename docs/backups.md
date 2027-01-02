@@ -5,24 +5,41 @@ copy works, and what to do on the day it is needed.
 
 ## Everyday use
 
-On Windows, in PowerShell 7, with Docker Desktop running:
+On Windows, in PowerShell 7, with Docker Desktop installed. Once:
 
 ```powershell
-.\scripts\backup.ps1 -NewPassphrase   # once: save it in your password manager
-.\scripts\backup.ps1                  # make a backup
-.\scripts\backup.ps1 -Drill           # prove the newest one can be restored
+.\scripts\backup.ps1 -Setup
 ```
 
-The backup asks for the session pooler address (Supabase, **Connect**; copy it while it still says
-`[YOUR-PASSWORD]`), the password of `postgres`, and the backup passphrase. Nothing is saved on the
-computer except the encrypted file, in `AckgateBackups` in your home folder.
+It asks for the session pooler address (Supabase, **Connect**; copy it while it still says
+`[YOUR-PASSWORD]`) and the password of `postgres`, and makes up the backup passphrase itself. It then
+makes the first backup, runs the drill on it, and from then on does both **every day at 20:00**
+(`-At 07:30` for another time). If the computer is off at that time, it happens when it is next on.
 
-**When:** before every migration, and every day once real organizations use the service. Everything
-that happened after the last backup is lost if the database is, so the time between two backups is
-the most that can be lost. Run the drill once a month and after every migration.
+You only hear about it when a day fails: after three tries a window says why, and how old the newest
+backup is. The last run is written to `%LOCALAPPDATA%\Ackgate\last-backup.log`.
 
-**Where:** keep a second copy away from the computer, such as in a cloud drive; the file is useless
-without the passphrase. Delete copies there after 28 days too (see below).
+| To | Run |
+| --- | --- |
+| make a backup now, such as before a migration | `.\scripts\backup.ps1` |
+| run the drill and read the row counts | `.\scripts\backup.ps1 -Drill` |
+| copy the passphrase, to keep it somewhere else too | `.\scripts\backup.ps1 -CopyPassphrase` |
+| give it a new `postgres` password or another time | `.\scripts\backup.ps1 -Setup` again |
+| stop, and forget the database password | `.\scripts\backup.ps1 -TurnOff` |
+
+**What it cannot do:** run while the computer is off or nobody is signed in to Windows. Everything that
+happened after the last backup is lost if the database is. The daily run starts Docker Desktop when it is
+closed, and leaves it open. It uses the scripts in this folder: if you move the folder, run `-Setup` again.
+
+**Where the passwords are.** In `%LOCALAPPDATA%\Ackgate\backup.clixml`, encrypted by Windows: only your
+Windows user on this computer can read them, which also means any program you run can. Nothing is in
+this repository, in a log or on a command line.
+
+**Two things must not exist only on this computer:** the passphrase (if the computer is lost, or someone
+else resets your Windows password, the saved one cannot be read any more) and a copy of the
+backups. Keep the passphrase in a password manager, and a copy of the files in `AckgateBackups` (in your
+home folder) in a cloud drive: they are useless without the passphrase. Do not keep both in the same
+place. Delete copies there after 28 days too (see below).
 
 ## What is in it
 

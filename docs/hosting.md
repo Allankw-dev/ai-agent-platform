@@ -101,9 +101,9 @@ that adds one.
 
 ## Backups
 
-Supabase's free plan keeps none. `.\scripts\backup.ps1` makes an encrypted one on your computer and
-`.\scripts\backup.ps1 -Drill` proves it can be restored: see `docs/backups.md`. Make one before every
-migration, and every day once real organizations use the service.
+Supabase's free plan keeps none. Run `.\scripts\backup.ps1 -Setup` once: your computer then makes an
+encrypted one every day and proves that it can be restored (`docs/backups.md`). Make one by hand with
+`.\scripts\backup.ps1` before every migration.
 
 ## Moving to a server of our own
 
