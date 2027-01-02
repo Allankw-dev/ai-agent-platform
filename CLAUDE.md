@@ -111,6 +111,8 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
   This holds on the public pages too: no 3D hero or scroll effects, whatever a global guide asks (the user's
   choice, 2027-01-02: calm pages load fast on slow phones).
 - Search and AI search crawlers may read the public pages; AI training crawlers may not (`app/robots.ts`).
+- What we say about the product in public follows `docs/MARKETING.md`: change a claim there first, and only to
+  something that is true and tested.
 - Commit at logical milestones with clear messages.
 
 ## Phase status
