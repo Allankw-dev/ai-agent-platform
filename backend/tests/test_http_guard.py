@@ -112,7 +112,7 @@ async def test_a_request_that_hides_its_size_is_stopped_at_the_limit(client: Asy
     assert response.json()["error"]["code"] == "request_too_large"
 
 
-async def test_a_request_under_the_limit_reaches_the_route(client: AsyncClient) -> None:
+async def test_a_request_under_the_limit_reaches_the_route(client: AsyncClient, token: str) -> None:
     response = await client.post("/api/v1/organizations", json={"name": "x" * 1000})
     assert response.status_code == 401  # it got as far as asking who is calling
 
