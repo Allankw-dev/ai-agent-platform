@@ -32,13 +32,24 @@ describe("the site's address", () => {
 describe("what search engines are told", () => {
   it("may crawl the public site but not the signed-in app", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://ackgate.example");
-    const rules = robots().rules;
-    expect(rules).toEqual({
+    const rules = [robots().rules].flat();
+    expect(rules[0]).toEqual({
       userAgent: "*",
       allow: "/",
       disallow: ["/orgs/", "/dashboard", "/invite/"],
     });
     expect(robots().sitemap).toBe("https://ackgate.example/sitemap.xml");
+  });
+
+  it("keeps the pages out of AI training, but open to AI search", () => {
+    const rules = [robots().rules].flat();
+    const blocked = rules.filter((rule) => rule.disallow === "/").flatMap((rule) => rule.userAgent);
+    expect(blocked).toEqual(
+      expect.arrayContaining(["GPTBot", "ClaudeBot", "Google-Extended", "CCBot"]),
+    );
+    for (const search of ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "Googlebot"]) {
+      expect(blocked).not.toContain(search);
+    }
   });
 
   it("lists only the public pages, at the site's own address", () => {

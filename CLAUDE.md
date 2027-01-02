@@ -100,6 +100,9 @@ Frontend (in `frontend/`, Node 22, Next.js 16 with Cache Components enabled):
 - No decorative UI: every control must work.
 - The look is in `docs/look.md`: colours only through the tokens in `globals.css` (both themes), amber only for
   "waiting for a person", movement only to explain a change, and it stops for people who ask for less.
+  This holds on the public pages too: no 3D hero or scroll effects, whatever a global guide asks (the user's
+  choice, 2027-01-02: calm pages load fast on slow phones).
+- Search and AI search crawlers may read the public pages; AI training crawlers may not (`app/robots.ts`).
 - Commit at logical milestones with clear messages.
 
 ## Phase status
