@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProfilePage } from "@/features/profile/profile-page";
 import { apiFetch, routeApi } from "@/test/api-mock";
@@ -21,7 +21,15 @@ vi.mock("@/lib/supabase", async (importOriginal) =>
   (await import("@/test/supabase-mock")).supabaseFactory(importOriginal),
 );
 
+const replace = vi.fn();
+const realLocation = window.location;
+
 beforeEach(() => {
+  replace.mockReset();
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { ...realLocation, replace },
+  });
   resetNavigation();
   resetAuth();
   resetSupabase();
@@ -38,6 +46,10 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+});
+
 describe("ProfilePage", () => {
   it("shows the account details", async () => {
     renderWithQuery(<ProfilePage />);
@@ -45,11 +57,21 @@ describe("ProfilePage", () => {
     expect(screen.getByText("user-me")).toBeInTheDocument();
   });
 
-  it("signs out and returns to the home page", async () => {
+  it("signs out first, then loads the home page afresh", async () => {
+    let finishSignOut = () => {};
+    authState.signOut.mockImplementation(
+      () => new Promise<void>((resolve) => (finishSignOut = resolve)),
+    );
     renderWithQuery(<ProfilePage />);
+
     await userEvent.setup().click(await screen.findByRole("button", { name: "Sign out" }));
     expect(authState.signOut).toHaveBeenCalled();
-    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(replace).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+
+    finishSignOut();
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("checks the new password before sending it", async () => {

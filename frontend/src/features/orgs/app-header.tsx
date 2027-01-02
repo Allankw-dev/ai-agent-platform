@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -10,7 +9,6 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { OrgSwitcher } from "@/features/orgs/org-switcher";
 
 export function AppHeader() {
-  const router = useRouter();
   const { user, signOut } = useAuth();
 
   return (
@@ -34,8 +32,8 @@ export function AppHeader() {
             variant="outline"
             size="sm"
             onClick={async () => {
-              router.replace("/");
               await signOut();
+              window.location.replace("/");
             }}
           >
             Sign out
