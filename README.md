@@ -51,6 +51,15 @@ ones until resumed). Phase 6 is in progress: 6A (deployments), 6B (API keys), 6C
 webhooks part of 6D are built. See `CLAUDE.md` for conventions and commands,
 and `docs/` for the architecture, ER diagram and the design of each phase.
 
+## Contributing and licence
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems
+privately, as [SECURITY.md](SECURITY.md) explains.
+
+Ackgate is free software under the GNU Affero General Public License, version 3 only
+([LICENSE](LICENSE)). You may use, change and share it. If you run a changed version as a
+service for others, you must offer them its source code under the same licence.
+
 ## Structure
 
 - `backend/`: FastAPI, SQLAlchemy, Alembic, Celery workers
