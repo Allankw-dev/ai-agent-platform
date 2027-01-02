@@ -24,6 +24,9 @@ phase order and engineering rules. Where it and this file disagree, ask.
 All checks on this computer: `.\scripts\check.ps1` (`-Quick` skips the slow ones, `-E2E` adds the
 browser tests). GitHub Actions is not running for now, so use this before merging.
 
+Backups: `.\scripts\backup.ps1` (encrypted copy of the hosted database), `-Drill` (prove it restores),
+`-Restore` (into a new database). See `docs/backups.md`; `bash infrastructure/backup/test.sh` tests it.
+
 Stack: `cp .env.example .env` then `docker compose up --build` (API :8000, web :3000; both changeable with `API_PORT` / `WEB_PORT` in `.env`).
 
 Backend (in `backend/`, Python 3.12 pinned, managed by uv):

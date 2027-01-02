@@ -25,3 +25,8 @@ SELECT pg_get_userbyid(p.proowner) AS owner_cannot_delete_sign_in_accounts
 FROM pg_proc p
 WHERE p.proname = 'app_delete_current_user'
   AND NOT has_table_privilege(p.proowner, 'auth.users', 'DELETE');
+
+-- 5. The server may add to the audit log but never change or remove an entry.
+SELECT 'audit_logs' AS agent_app_can_change, privilege
+FROM unnest(ARRAY['UPDATE', 'DELETE', 'TRUNCATE']) AS privilege
+WHERE has_table_privilege('agent_app', 'public.audit_logs', privilege);
