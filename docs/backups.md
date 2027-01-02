@@ -17,8 +17,9 @@ passphrase itself. It then makes the first backup, runs the drill on it, and fro
 **every day at 20:00** (`-At 07:30` for another time). If the computer is off at that time, it happens
 when it is next on.
 
-You only hear about it when a day fails: after three tries a window says why, and how old the newest
-backup is. The last run is written to `%LOCALAPPDATA%\Ackgate\last-backup.log`.
+It works without a window. Every hour it looks whether the day's backup was made, and makes it if a run
+failed or was cut off. You only hear about it when a day fails: after three tries a window says why, and
+how old the newest backup is. The last run is written to `%LOCALAPPDATA%\Ackgate\last-backup.log`.
 
 | To | Run |
 | --- | --- |
@@ -31,6 +32,7 @@ backup is. The last run is written to `%LOCALAPPDATA%\Ackgate\last-backup.log`.
 **What it cannot do:** run while the computer is off or nobody is signed in to Windows. Everything that
 happened after the last backup is lost if the database is. The daily run starts Docker Desktop when it is
 closed, and leaves it open. It uses the scripts in this folder: if you move the folder, run `-Setup` again.
+After an update of `backup.ps1`, make one backup by hand: that renews the daily task too.
 
 **Where the passwords are.** In `%LOCALAPPDATA%\Ackgate\backup.clixml`, encrypted by Windows: only your
 Windows user on this computer can read them, which also means any program you run can. Nothing is in
